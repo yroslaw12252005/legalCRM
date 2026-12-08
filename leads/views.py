@@ -873,7 +873,9 @@ def import_records_from_excel(request):
                 record_ids = Record.objects.filter(
                     client_access_token__in=[record.client_access_token for record in records]
                 ).values_list("pk", flat=True)
-                write_record_audit(Record.objects.db, [(pk, "Карточка клиента импортирована из Excel") for pk in record_ids])
+                write_record_audit(Record.objects.db, [
+                    {"record_id": pk, "action": "Карточка клиента импортирована из Excel"} for pk in record_ids
+                ])
 
             if skipped_rows:
                 messages.success(

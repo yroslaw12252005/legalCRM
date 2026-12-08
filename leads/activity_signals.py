@@ -15,7 +15,7 @@ def touch_record(record_id, using, action=None):
     if record_id:
         Record.objects.using(using).filter(pk=record_id).update(updated_at=timezone.now())
         if action:
-            write_record_audit(using, [(record_id, action)])
+            write_record_audit(using, [{"record_id": record_id, "action": action}])
 
 
 def is_direct_deletion(sender, origin):

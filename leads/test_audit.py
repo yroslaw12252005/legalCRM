@@ -23,9 +23,11 @@ class RecordAuditTests(TestCase):
             REMOTE_ADDR="2001:db8::18", HTTP_X_FORWARDED_FOR="203.0.113.18",
         )
         self.assertNotContains(response, "История действий")
+        self.assertNotContains(response, "<dd>Семейка</dd>")
         self.assertNotContains(response, "2001:db8::18")
         event = self.record.audit_events.first()
         self.assertEqual(event.action, "Изменены поля «тематика заявки»")
+        self.assertEqual(event.changes, [{"label": "тематика заявки", "value": "Семейка"}])
         self.assertEqual(event.actor, self.editor.username)
         self.assertEqual(event.actor_id, self.editor.pk)
         self.assertEqual(event.ip_address, "2001:db8::18")
@@ -34,6 +36,7 @@ class RecordAuditTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, "История действий")
         self.assertContains(response, event.action)
+        self.assertContains(response, "<dd>Семейка</dd>")
         self.assertContains(response, "2001:db8::18")
         self.assertIn("no-store", response.headers["Cache-Control"])
 
@@ -49,6 +52,7 @@ class RecordAuditTests(TestCase):
         self.record.save()
         self.assertEqual(self.record.audit_events.count(), 1)
         Record.objects.filter(status="Новая").update(status="В работе")
+        self.assertEqual(self.record.audit_events.first().changes, [{"label": "статус", "value": "В работе"}])
         Record.objects.filter(pk=self.record.pk).update(status="В работе")
         self.assertEqual(self.record.audit_events.count(), 2)
 
@@ -58,3 +62,23 @@ class RecordAuditTests(TestCase):
         self.assertEqual(self.record.audit_events.first().action, "Документ удалён")
         RecordDocument.objects.create(record=self.record, file_name="test.pdf", file_url="https://example.com/doc")
         self.record.delete()
+
+    def test_multiple_changes_keep_new_values_and_resolve_assignments(self):
+        self.record.lawyer = self.editor
+        self.record.employees_UPP = self.editor.username
+        self.record.description = ""
+        self.record.paid_online = 10
+        self.record.save()
+        event = self.record.audit_events.first()
+        self.assertEqual(event.changes, [
+            {"label": "описание обращения", "value": ""},
+            {"label": "юрист", "value": self.editor.username},
+            {"label": "онлайн-оплата", "value": 10},
+        ])
+
+        self.editor.username = "renamed_editor"
+        self.editor.save(update_fields=["username"])
+        self.client.force_login(self.owner)
+        response = self.client.get(self.url)
+        self.assertContains(response, "<dd>Очищено</dd>")
+        self.assertContains(response, "<dd>audit_editor</dd>")

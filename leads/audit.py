@@ -37,6 +37,12 @@ RECORD_FIELD_LABELS = {
     "paid_online": "онлайн-оплата",
 }
 
+ASSIGNMENT_FIELDS = {
+    "employees_UPP": "lawyer_id",
+    "employees_REP": "representative_user_id",
+}
+ASSIGNMENT_SNAPSHOTS = {field: snapshot for snapshot, field in ASSIGNMENT_FIELDS.items()}
+
 
 @sync_and_async_middleware
 def RecordAuditMiddleware(get_response):
@@ -76,10 +82,10 @@ class AuditedRelatedSave(models.Model):
             )
 
 
-def write_record_audit(using, record_actions):
+def write_record_audit(using, events):
     from .models import RecordAuditEvent
 
-    if not record_actions:
+    if not events:
         return
 
     request = audit_request.get()
@@ -95,14 +101,36 @@ def write_record_audit(using, record_actions):
         address = None
 
     entries = [
-        RecordAuditEvent(record_id=record_id, action=action, actor=actor, actor_id=actor_id, ip_address=address)
-        for record_id, action in record_actions
+        RecordAuditEvent(actor=actor, actor_id=actor_id, ip_address=address, **event)
+        for event in events
     ]
     RecordAuditEvent.objects.using(using).bulk_create(entries)
 
 
-def record_change_action(before, after):
-    labels = dict.fromkeys(label for field, label in RECORD_FIELD_LABELS.items() if before[field] != after[field])
-    if not labels:
+def record_change_event(record_id, before, after, using):
+    from .models import Record
+
+    changed_fields = {
+        label: ASSIGNMENT_FIELDS.get(field, field)
+        for field, label in RECORD_FIELD_LABELS.items()
+        if before[field] != after[field]
+    }
+    if not changed_fields:
         return None
-    return "Изменены поля «" + "», «".join(labels) + "»"
+
+    changes = []
+    for label, field in changed_fields.items():
+        value = after[field]
+        related_model = Record._meta.get_field(field).related_model
+        if related_model and value is not None:
+            related = related_model._base_manager.using(using).filter(pk=value).first()
+            value = str(related) if related is not None else str(value)
+        elif field in ASSIGNMENT_SNAPSHOTS:
+            value = after[ASSIGNMENT_SNAPSHOTS[field]]
+        changes.append({"label": label, "value": value})
+
+    return {
+        "record_id": record_id,
+        "action": "Изменены поля «" + "», «".join(changed_fields) + "»",
+        "changes": changes,
+    }

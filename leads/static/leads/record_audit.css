@@ -90,6 +90,20 @@
     gap: 0 0.35rem;
 }
 
+.record-audit__entry .record-audit__changes {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0.55rem 0 0.75rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 8px;
+    background: #f5f8fc;
+}
+
+.record-audit__changes dd {
+    white-space: pre-wrap;
+    font-weight: 600;
+}
+
 .record-audit__entry dd,
 .record-audit__empty {
     margin: 0;

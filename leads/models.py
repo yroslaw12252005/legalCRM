@@ -2,12 +2,13 @@ import uuid
 from pathlib import Path
 
 from django.conf import settings
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models, router, transaction
 from django.utils import timezone
 
 from company.models import Companys
 from felial.models import Felial
-from .audit import AuditedRelatedSave, RECORD_FIELD_LABELS, record_change_action, write_record_audit
+from .audit import AuditedRelatedSave, RECORD_FIELD_LABELS, record_change_event, write_record_audit
 
 
 class RecordQuerySet(models.QuerySet):
@@ -28,12 +29,12 @@ class RecordQuerySet(models.QuerySet):
             }
             count = super().update(**kwargs)
             after = self.model._base_manager.using(using).filter(pk__in=before).values(*fields)
-            actions = []
+            events = []
             for row in after:
-                action = record_change_action(before[row["pk"]], row)
-                if action:
-                    actions.append((row["pk"], action))
-            write_record_audit(using, actions)
+                event = record_change_event(row["pk"], before[row["pk"]], row, using)
+                if event:
+                    events.append(event)
+            write_record_audit(using, events)
             return count
 
 
@@ -109,12 +110,12 @@ class Record(models.Model):
             before = rows.select_for_update().first() if self.pk is not None else None
             super().save(force_insert=force_insert, force_update=force_update, using=using, update_fields=update_fields)
             if before is None:
-                action = "Карточка клиента создана"
+                event = {"record_id": self.pk, "action": "Карточка клиента создана"}
             else:
                 after = type(self)._base_manager.using(using).values(*RECORD_FIELD_LABELS).get(pk=self.pk)
-                action = record_change_action(before, after)
-            if action:
-                write_record_audit(using, [(self.pk, action)])
+                event = record_change_event(self.pk, before, after, using)
+            if event:
+                write_record_audit(using, [event])
 
     def __str__(self):
         return f"{self.name}"
@@ -175,6 +176,7 @@ class RecordAuditEvent(models.Model):
     record = models.ForeignKey(Record, on_delete=models.CASCADE, related_name="audit_events", db_index=False)
     occurred_at = models.DateTimeField(auto_now_add=True)
     action = models.TextField()
+    changes = models.JSONField(null=True, blank=True, encoder=DjangoJSONEncoder)
     actor = models.CharField(max_length=150, blank=True)
     actor_id = models.PositiveBigIntegerField(null=True)
     ip_address = models.GenericIPAddressField(null=True, unpack_ipv4=True)

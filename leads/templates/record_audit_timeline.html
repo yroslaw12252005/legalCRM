@@ -9,6 +9,16 @@
                     <div class="record-audit__entry">
                         <time datetime="{{ event.occurred_at|localtime|date:'c' }}">{{ event.occurred_at|localtime|date:'d.m.Y · H:i:s' }}</time>
                         <h3>{{ event.action }}</h3>
+                        {% if event.changes %}
+                            <dl class="record-audit__changes">
+                                {% for change in event.changes %}
+                                    <div>
+                                        <dt>{{ change.label|capfirst }}</dt>
+                                        <dd>{% if change.value is True %}Да{% elif change.value is False %}Нет{% elif change.value is None or change.value == "" %}Очищено{% else %}{{ change.value }}{% endif %}</dd>
+                                    </div>
+                                {% endfor %}
+                            </dl>
+                        {% endif %}
                         <dl>
                             <div><dt>Пользователь</dt><dd>{{ event.actor|default:"Система" }}</dd></div>
                             <div><dt>IP</dt><dd>{{ event.ip_address|default:"—" }}</dd></div>
