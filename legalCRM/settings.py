@@ -70,6 +70,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'legalCRM.middleware.DemoSessionMiddleware',
     'legalCRM.middleware.RequestUserTextNormalizationMiddleware',
+    'leads.audit.RecordAuditMiddleware',
     'legalCRM.middleware.CompanySubscriptionMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',

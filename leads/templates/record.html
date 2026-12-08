@@ -741,6 +741,10 @@
 
 
 
+        {% if audit_page != None %}
+            {% include "record_audit_timeline.html" %}
+        {% endif %}
+
 <!--
 <link rel="stylesheet" href="{% static 'css/lead.css' %}" />
 {% if user.is_authenticated %}

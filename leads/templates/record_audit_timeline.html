@@ -1,0 +1,34 @@
+{% load static tz %}
+<link rel="stylesheet" href="{% static 'leads/record_audit.css' %}">
+<section class="record-audit" id="record-audit" aria-labelledby="record-audit-title">
+    <h2 id="record-audit-title">История действий</h2>
+    {% if audit_page.object_list %}
+        <ol class="record-audit__timeline" role="list">
+            {% for event in audit_page %}
+                <li class="record-audit__item">
+                    <div class="record-audit__entry">
+                        <time datetime="{{ event.occurred_at|localtime|date:'c' }}">{{ event.occurred_at|localtime|date:'d.m.Y · H:i:s' }}</time>
+                        <h3>{{ event.action }}</h3>
+                        <dl>
+                            <div><dt>Пользователь</dt><dd>{{ event.actor|default:"Система" }}</dd></div>
+                            <div><dt>IP</dt><dd>{{ event.ip_address|default:"—" }}</dd></div>
+                        </dl>
+                    </div>
+                </li>
+            {% endfor %}
+        </ol>
+        {% if audit_page.has_other_pages %}
+            <nav class="record-audit__pages" aria-label="Страницы истории действий">
+                {% if audit_page.has_previous %}
+                    <a href="{% querystring audit_page=audit_page.previous_page_number %}#record-audit">Новее</a>
+                {% endif %}
+                <span>Страница {{ audit_page.number }} из {{ audit_page.paginator.num_pages }}</span>
+                {% if audit_page.has_next %}
+                    <a href="{% querystring audit_page=audit_page.next_page_number %}#record-audit">Старее</a>
+                {% endif %}
+            </nav>
+        {% endif %}
+    {% else %}
+        <p class="record-audit__empty">В этой карточке пока нет записей в журнале.</p>
+    {% endif %}
+</section>

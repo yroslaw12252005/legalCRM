@@ -3,10 +3,11 @@ from decimal import Decimal
 from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 
+from leads.audit import AuditedRelatedSave
 from leads.models import Record
 
 
-class Contract(models.Model):
+class Contract(AuditedRelatedSave):
     number = models.CharField(
         "Номер договора",
         max_length=50,

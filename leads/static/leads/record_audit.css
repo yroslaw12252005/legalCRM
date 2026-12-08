@@ -1,0 +1,101 @@
+.record-audit {
+    margin: 2rem 0 0;
+    padding: clamp(1rem, 3vw, 1.75rem);
+    border: 1px solid #dbe5f1;
+    border-radius: 16px;
+    background: #f5f8fc;
+    color: #233750;
+    scroll-margin-top: 5rem;
+}
+
+.record-audit h2 {
+    margin: 0 0 1.25rem;
+}
+
+.record-audit__timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.record-audit__item {
+    position: relative;
+    padding: 0 0 0.75rem 1.75rem;
+}
+
+.record-audit__item:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    top: 1.3rem;
+    bottom: -1.3rem;
+    left: 0.375rem;
+    width: 2px;
+    background: #b7cde8;
+}
+
+.record-audit__item::after {
+    content: "";
+    position: absolute;
+    top: 1.3rem;
+    left: 0;
+    width: 0.875rem;
+    height: 0.875rem;
+    border: 2px solid #2862a3;
+    border-radius: 50%;
+    background: #f5f8fc;
+    box-sizing: border-box;
+}
+
+.record-audit__item:first-child::after {
+    background: #2862a3;
+}
+
+.record-audit__entry {
+    padding: 0.85rem 1rem;
+    border: 1px solid #dbe5f1;
+    border-radius: 12px;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+
+.record-audit__entry time,
+.record-audit__entry dt,
+.record-audit__empty {
+    color: #516681;
+}
+
+.record-audit__entry time {
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.record-audit__entry h3 {
+    margin: 0.2rem 0 0.45rem;
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.record-audit__entry dl,
+.record-audit__pages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    margin: 0;
+    font-size: 0.875rem;
+}
+
+.record-audit__entry dl div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.35rem;
+}
+
+.record-audit__entry dd,
+.record-audit__empty {
+    margin: 0;
+}
+
+.record-audit__pages a {
+    color: #22578e;
+    text-decoration: underline;
+}

@@ -2,17 +2,39 @@ import uuid
 from pathlib import Path
 
 from django.conf import settings
-from django.db import models
+from django.db import models, router, transaction
 from django.utils import timezone
 
 from company.models import Companys
 from felial.models import Felial
+from .audit import AuditedRelatedSave, RECORD_FIELD_LABELS, record_change_action, write_record_audit
 
 
 class RecordQuerySet(models.QuerySet):
     def update(self, **kwargs):
         kwargs.setdefault("updated_at", timezone.now())
-        return super().update(**kwargs)
+        tracks_changes = any(
+            self.model._meta.get_field(field).attname in RECORD_FIELD_LABELS for field in kwargs
+        )
+        if not tracks_changes:
+            return super().update(**kwargs)
+
+        self._for_write = True
+        using = self.db
+        fields = ("pk", *RECORD_FIELD_LABELS)
+        with transaction.atomic(using=using):
+            before = {
+                row["pk"]: row for row in self.order_by("pk").select_for_update().values(*fields)
+            }
+            count = super().update(**kwargs)
+            after = self.model._base_manager.using(using).filter(pk__in=before).values(*fields)
+            actions = []
+            for row in after:
+                action = record_change_action(before[row["pk"]], row)
+                if action:
+                    actions.append((row["pk"], action))
+            write_record_audit(using, actions)
+            return count
 
 
 class Record(models.Model):
@@ -76,13 +98,23 @@ class Record(models.Model):
             self.lawyer = lawyer
             self.employees_UPP = lawyer.username
 
-    def save(self, *args, **kwargs):
+    def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
         if self._state.adding:
             self._assign_solo_lawyer()
-        update_fields = kwargs.get("update_fields")
         if update_fields is not None:
-            kwargs["update_fields"] = set(update_fields) | {"updated_at"}
-        return super().save(*args, **kwargs)
+            update_fields = set(update_fields) | {"updated_at"}
+        using = using or router.db_for_write(type(self), instance=self)
+        rows = type(self)._base_manager.using(using).filter(pk=self.pk).values(*RECORD_FIELD_LABELS)
+        with transaction.atomic(using=using):
+            before = rows.select_for_update().first() if self.pk is not None else None
+            super().save(force_insert=force_insert, force_update=force_update, using=using, update_fields=update_fields)
+            if before is None:
+                action = "Карточка клиента создана"
+            else:
+                after = type(self)._base_manager.using(using).values(*RECORD_FIELD_LABELS).get(pk=self.pk)
+                action = record_change_action(before, after)
+            if action:
+                write_record_audit(using, [(self.pk, action)])
 
     def __str__(self):
         return f"{self.name}"
@@ -121,7 +153,7 @@ class Record(models.Model):
         ordering = ["-updated_at", "-created_at", "-id"]
 
 
-class RecordDocument(models.Model):
+class RecordDocument(AuditedRelatedSave):
     record = models.ForeignKey(Record, on_delete=models.CASCADE, related_name="documents")
     file_name = models.CharField(max_length=255)
     file_url = models.URLField(max_length=500)
@@ -137,3 +169,16 @@ class RecordDocument(models.Model):
     @property
     def extension(self):
         return Path(self.file_name).suffix.lstrip(".").upper() or "FILE"
+
+
+class RecordAuditEvent(models.Model):
+    record = models.ForeignKey(Record, on_delete=models.CASCADE, related_name="audit_events", db_index=False)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+    action = models.TextField()
+    actor = models.CharField(max_length=150, blank=True)
+    actor_id = models.PositiveBigIntegerField(null=True)
+    ip_address = models.GenericIPAddressField(null=True, unpack_ipv4=True)
+
+    class Meta:
+        ordering = ["-occurred_at", "-id"]
+        indexes = [models.Index(fields=["record", "-occurred_at", "-id"], name="record_audit_timeline_idx")]

@@ -3,9 +3,10 @@ from django.db import models
 
 from accounts.models import User
 from contract.models import Contract
+from leads.audit import AuditedRelatedSave
 
 
-class Surcharge(models.Model):
+class Surcharge(AuditedRelatedSave):
     cost = models.DecimalField(
         max_digits=12,
         decimal_places=2,

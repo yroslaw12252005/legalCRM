@@ -3,10 +3,11 @@
 from accounts.models import User
 from company.models import Companys
 from felial.models import Felial
+from leads.audit import AuditedRelatedSave
 from leads.models import Record
 
 
-class Booking(models.Model):
+class Booking(AuditedRelatedSave):
     client = models.ForeignKey(Record, on_delete=models.CASCADE, null=True)
     time = models.CharField(max_length=50, null=True)
     date = models.DateField(null=True)
@@ -22,7 +23,7 @@ class Booking(models.Model):
         return 15
 
 
-class RepresentativeBooking(models.Model):
+class RepresentativeBooking(AuditedRelatedSave):
     destination = models.CharField(max_length=255)
     client = models.ForeignKey(Record, on_delete=models.CASCADE, null=True)
     time = models.CharField(max_length=50, null=True)
@@ -48,7 +49,7 @@ class RepresentativeBooking(models.Model):
         return 15
 
 
-class CallBooking(models.Model):
+class CallBooking(AuditedRelatedSave):
     client = models.ForeignKey(Record, on_delete=models.CASCADE, null=True, related_name="call_bookings")
     time = models.CharField(max_length=50, null=True)
     date = models.DateField(null=True)

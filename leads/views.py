@@ -6,12 +6,15 @@ from django.contrib import messages
 from django.http import HttpResponse
 from django.http import Http404
 from django.core.exceptions import ObjectDoesNotExist
+from django.core.paginator import Paginator
 from django.views.generic import TemplateView, ListView
+from django.db import transaction
 from django.db.models import Q
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST, require_http_methods
 from django.contrib.auth.decorators import login_required
 from django import template
@@ -50,6 +53,7 @@ from .forms import (
     RecordCommentOPForm,
 )
 from .access import can_transfer_to_representative, status_matches
+from .audit import can_view_record_audit, write_record_audit
 from .novofon import run_monitor_iteration
 from .status_utils import can_edit_status
 from .document_download import build_document_download_response
@@ -499,12 +503,14 @@ def logout_user(request):
     return redirect("all_leads")
 
 @login_required
+@never_cache
 async def record(request, pk):
     current_user = await sync_to_async(lambda: request.user, thread_sensitive=True)()
     # Асинхронное получение объектов из БД
     get_record = sync_to_async(_record_for_user_or_404, thread_sensitive=True)
     #get_booking = sync_to_async(_booking_for_user_or_404, thread_sensitive=True)
     record = await get_record(request, pk)
+    show_audit = await sync_to_async(can_view_record_audit)(current_user)
     #booking = await get_booking(request, pk)
     request.can_manage_documents = await can_manage_documents_async(request)
 
@@ -604,11 +610,17 @@ async def record(request, pk):
         get_status_com = await get_booking(client_id=pk, companys_id=record.companys_id)
 
     async def render_record_page(current_record=record):
+        audit_page = None
+        if show_audit:
+            audit_page = await sync_to_async(Paginator(current_record.audit_events.all(), 20).get_page)(
+                request.GET.get("audit_page")
+            )
         return await sync_to_async(render)(
             request,
             "record.html",
             {
                 "record": current_record,
+                "audit_page": audit_page,
                 "form_status": form_status,
                 "form_topic": form_topic,
                 "can_edit_status": can_edit_status_flag,
@@ -856,7 +868,12 @@ def import_records_from_excel(request):
                 )
                 for lead in leads
             ]
-            Record.objects.bulk_create(records)
+            with transaction.atomic():
+                Record.objects.bulk_create(records)
+                record_ids = Record.objects.filter(
+                    client_access_token__in=[record.client_access_token for record in records]
+                ).values_list("pk", flat=True)
+                write_record_audit(Record.objects.db, [(pk, "Карточка клиента импортирована из Excel") for pk in record_ids])
 
             if skipped_rows:
                 messages.success(
