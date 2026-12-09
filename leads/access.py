@@ -117,10 +117,32 @@ def build_source_choices(existing_sources=()):
     return sources
 
 
+def lead_access_rules(user):
+    return getattr(user, "lead_access_rules", None) or {}
+
+
+def hides_lead_phone(user):
+    return lead_access_rules(user).get("phone") == "hide"
+
+
+def can_search_lead_phone(user):
+    """Whether searching by phone can reveal a lead to this user."""
+    rules = lead_access_rules(user)
+    if rules.get("phone") == "hide":
+        return False
+    if rules.get("phone") == "show":
+        return True
+    return status_matches(getattr(user, "status", None), "Администратор", "Директор КЦ", "Оператор")
+
+
 def can_view_phone(user, record, booking_come=None):
+    if hides_lead_phone(user):
+        return False
     phone = getattr(record, "phone", None)
     if not phone:
         return False
+    if lead_access_rules(user).get("phone") == "show":
+        return True
 
     if status_matches(getattr(record, "status", None), "Договор"):
         return True

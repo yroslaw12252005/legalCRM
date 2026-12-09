@@ -1,4 +1,5 @@
 ﻿{% extends "base.html" %}
+{% load lead_access %}
 {% block content %}
 <style>
   :root {
@@ -118,7 +119,7 @@
               <div class="office-list-name">{{ booking.client.name|default:"Без имени" }}</div>
               <div class="office-list-time">{{ booking.time|default:"Время не указано" }}</div>
             </div>
-            <p class="office-list-phone">{{ booking.client.phone|default:"Телефон не указан" }}</p>
+            <p class="office-list-phone">{% get_record_phone user booking.client %}</p>
             <p class="office-list-description">{{ booking.client.description|default:"Описание не указано" }}</p>
           </div>
         </a>
@@ -175,7 +176,7 @@
         {% for booking in unassigned_bookings %}
           <a href="{% url 'record' booking.client.id %}" style="text-decoration:none;">
             <div style="padding:10px 12px; background:#fff; border:1px solid #dbeafe; border-radius:6px; color:#1e293b;">
-              <strong>ID {{ booking.client.id }}</strong> | {{ booking.client.name|default:"Без имени" }} | {{ booking.client.phone|default:"Телефон не указан" }}
+              <strong>ID {{ booking.client.id }}</strong> | {{ booking.client.name|default:"Без имени" }} | {% get_record_phone user booking.client %}
               {% if booking.time %}
                 <span style="color:#2563eb;"> | {{ booking.time }}</span>
               {% endif %}

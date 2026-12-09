@@ -1,4 +1,4 @@
-from leads.access import status_matches
+from leads.access import lead_access_rules, status_matches
 
 
 ALL_LEAD_STATUS_CHOICES = (
@@ -51,6 +51,9 @@ ROLE_STATUS_CHOICES = {
 
 
 def get_status_choices_for_user(user):
+    allowed = lead_access_rules(user).get("editable_statuses")
+    if allowed is not None:
+        return tuple(choice for choice in ALL_LEAD_STATUS_CHOICES if choice[0] in allowed)
     user_status = getattr(user, "status", "")
     for role_name, choices in ROLE_STATUS_CHOICES.items():
         if status_matches(user_status, role_name):

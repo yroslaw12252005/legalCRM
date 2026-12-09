@@ -18,7 +18,12 @@ from django.views.generic import ListView
 
 
 from accounts.models import User
-from leads.access import build_source_choices, build_topic_choices, status_variants
+from leads.access import build_source_choices, build_topic_choices, can_search_lead_phone, hides_lead_phone, status_variants
+from leads.record_scope import (
+    base_records_for_user as _base_records_for_user,
+    restrict_by_lead_visibility,
+    visible_records_for_user as _visible_records_for_user,
+)
 from leads.forms import BulkSmsForm
 from leads.models import Record
 from leads.sms import send_bulk_sms
@@ -68,62 +73,6 @@ def _with_booking_come(queryset):
 
 
 
-
-def _base_records_for_user(user):
-
-    if user.status in {STATUS_DIRECTOR_KC, STATUS_OPERATOR, STATUS_ADMIN}:
-
-        return Record.objects.filter(companys=user.companys)
-
-    if user.status == STATUS_DIRECTOR_REP:
-        return Record.objects.filter(companys=user.companys, representative=True)
-
-    if user.status == STATUS_REPRESENTATIVE:
-        return Record.objects.filter(
-            companys=user.companys,
-            representative=True,
-        ).filter(_representative_user_filter(user))
-
-    return Record.objects.filter(companys=user.companys, felial=user.felial)
-
-
-
-
-
-def _visible_records_for_user(records, user):
-
-    if user.status in {STATUS_DIRECTOR_KC, STATUS_ADMIN}:
-
-        return records
-
-    if user.status == STATUS_OPERATOR:
-
-        return records.filter(employees_KC=user.username)
-
-    if user.status == STATUS_DIRECTOR_UPP:
-
-        return records.filter(in_work=True)
-
-    if user.status in {STATUS_LAWYER_PRIMARY, STATUS_OP}:
-        return records.filter(
-            Q(lawyer=user)
-            | Q(lawyer__isnull=True, employees_UPP=user.username)
-        )
-
-    if user.status == STATUS_DIRECTOR_REP:
-
-        return records.filter(representative=True)
-
-    if user.status == STATUS_REPRESENTATIVE:
-        return records.filter(representative=True).filter(
-            _representative_user_filter(user)
-        )
-
-    if user.status == STATUS_MANAGER:
-
-        return records.filter(in_work=True)
-
-    return records
 
 def _current_records_for_user(user):
 
@@ -287,13 +236,6 @@ def _lawyer_username_filter(username):
     )
 
 
-def _representative_user_filter(user):
-    return Q(representative_user=user) | Q(
-        representative_user__isnull=True,
-        employees_REP=user.username,
-    )
-
-
 def _representative_username_filter(username):
     return Q(representative_user__username=username) | Q(
         representative_user__isnull=True,
@@ -400,7 +342,6 @@ def all_leads(request):
 
             Q(name__icontains=search_query)
 
-            | Q(phone__icontains=search_query)
 
             | Q(description__icontains=search_query)
 
@@ -408,6 +349,8 @@ def all_leads(request):
 
         )
 
+        if can_search_lead_phone(request.user):
+            query_filter |= Q(phone__icontains=search_query)
         if search_query.isdigit():
 
             query_filter |= Q(id=int(search_query))
@@ -646,6 +589,7 @@ def filter_by_status(request, status):
 
     )
 
+    records = restrict_by_lead_visibility(records, request.user)
     return render(request, "all_leads.html", {"records": records})
 
 
@@ -661,6 +605,7 @@ def filter_by_upp(request, filter_upp):
         felial=request.user.felial
     ).filter(_lawyer_username_filter(filter_upp))
 
+    records = restrict_by_lead_visibility(records, request.user)
     return render(request, "all_leads.html", {"records": records})
 
 
@@ -681,6 +626,7 @@ def filter_by_type(request, type):
 
     )
 
+    records = restrict_by_lead_visibility(records, request.user)
     return render(request, "all_leads.html", {"records": records})
 
 
@@ -762,7 +708,6 @@ class SearchView(ListView):
 
             Q(name__icontains=query)
 
-            | Q(phone__icontains=query)
 
             | Q(description__icontains=query)
 
@@ -770,6 +715,8 @@ class SearchView(ListView):
 
         )
 
+        if can_search_lead_phone(self.request.user):
+            query_filter |= Q(phone__icontains=query)
         if query.isdigit():
 
             query_filter |= Q(id=int(query))

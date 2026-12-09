@@ -12,10 +12,12 @@
                         {% if event.changes %}
                             <dl class="record-audit__changes">
                                 {% for change in event.changes %}
+                                    {% if not hide_lead_phone or change.label != "телефон" %}
                                     <div>
                                         <dt>{{ change.label|capfirst }}</dt>
                                         <dd>{% if change.value is True %}Да{% elif change.value is False %}Нет{% elif change.value is None or change.value == "" %}Очищено{% else %}{{ change.value }}{% endif %}</dd>
                                     </div>
+                                    {% endif %}
                                 {% endfor %}
                             </dl>
                         {% endif %}

@@ -23,7 +23,34 @@
 		</div>
 	{% endif %}
 
-		{{form.as_p}}
+		{% if is_editing %}
+          {% for field in form.profile_fields %}
+            <p>{{ field.label_tag }} {{ field }}{% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}</p>
+          {% endfor %}
+          <fieldset class="employee-access">
+            <legend>Доступ к заявкам</legend>
+            <div class="employee-access__grid">
+              <div>
+                <p>{{ form.visible_mode.label_tag }} {{ form.visible_mode }}</p>
+                <fieldset id="employee-visible-statuses">
+                  <legend>{{ form.visible_statuses.label }}</legend>
+                  {{ form.visible_statuses }}
+                </fieldset>
+              </div>
+              <div>
+                <p>{{ form.editable_mode.label_tag }} {{ form.editable_mode }}</p>
+                <fieldset id="employee-editable-statuses">
+                  <legend>{{ form.editable_statuses.label }}</legend>
+                  {{ form.editable_statuses }}
+                </fieldset>
+              </div>
+              <p>{{ form.assignment_mode.label_tag }} {{ form.assignment_mode }}</p>
+              <p>{{ form.phone_mode.label_tag }} {{ form.phone_mode }}</p>
+            </div>
+          </fieldset>
+        {% else %}
+          {{ form.as_p }}
+        {% endif %}
 
 		<div class="crm-form-actions">
           <button type="submit" class="btn btn-primary">{% if is_editing %}Сохранить изменения{% else %}Создать сотрудника{% endif %}</button>
@@ -31,8 +58,27 @@
 	</form>
   </section>
 </div>
+<style>
+  .employee-access { border: 1px solid #dbe5f1; border-radius: 12px; padding: 1rem; margin: 1.25rem 0; }
+  .employee-access__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+  .employee-access__grid p { margin: 0; }
+  .employee-access__grid fieldset { margin-top: .75rem; }
+  .employee-access__grid legend { font-size: .9rem; font-weight: 600; }
+  .employee-access input[type="checkbox"] { width: auto; margin-inline-end: .4rem; }
+</style>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+  for (const [modeId, choicesId] of [
+    ["id_visible_mode", "employee-visible-statuses"],
+    ["id_editable_mode", "employee-editable-statuses"],
+  ]) {
+    const mode = document.getElementById(modeId);
+    const choices = document.getElementById(choicesId);
+    if (!mode || !choices) continue;
+    const updateVisibility = () => { choices.hidden = mode.value !== "custom"; };
+    mode.addEventListener("change", updateVisibility);
+    updateVisibility();
+  }
   const typeField = document.getElementById("id_type_zp");
   const percentField = document.getElementById("id_percent");
   const salaryField = document.getElementById("id_bet");

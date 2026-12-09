@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 
-from leads.access import status_matches
+from leads.access import hides_lead_phone, status_matches
 
 from .models import CallRecording
 
@@ -77,7 +77,8 @@ def get_calls(request):
         messages.warning(request, "У вас нет доступа к записям разговоров.")
         return redirect("current_applications")
 
-    query = (request.GET.get("phone") or "").strip()
+    hide_phone = hides_lead_phone(request.user)
+    query = "" if hide_phone else (request.GET.get("phone") or "").strip()
     recordings = CallRecording.objects.filter(companys=request.user.companys)
     if query:
         recordings = recordings.filter(Q(phone__icontains=query) | Q(operator_phone__icontains=query))
@@ -88,6 +89,7 @@ def get_calls(request):
         {
             "recordings": recordings.order_by("-call_started_at", "-created_at"),
             "query": query,
+            "hide_phone": hide_phone,
         },
     )
 
@@ -105,7 +107,7 @@ def download_call(request, pk):
     except CallRecording.DoesNotExist:
         raise Http404("Запись разговора не найдена")
 
-    filename = recording.file_name or "call-recording.mp3"
+    filename = "call-recording.mp3" if hides_lead_phone(request.user) else recording.file_name or "call-recording.mp3"
     content = None
 
     for source_url in build_recording_download_urls(recording):

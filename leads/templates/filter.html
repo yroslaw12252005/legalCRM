@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load lead_access %}
 
 {% block content %}
 
@@ -160,7 +161,7 @@ background-color: #212529;
               <a href="{% url 'record' record.id %}">{{ record.name }}</a>
           </td>
           <td>
-            {{ record.phone }}
+            {% get_record_phone user record record.booking_come %}
           </td>
           <td>
             {{ record.description|slice:"40" }}

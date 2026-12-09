@@ -16,6 +16,7 @@ from accounts.models import User
 from leads.document_download import build_document_download_response
 from leads.document_storage import document_storage, document_storage_is_configured
 from leads.models import Record, RecordDocument
+from leads.record_scope import has_custom_lead_visibility, restrict_by_lead_visibility
 
 from .forms import ClientDocumentUploadForm
 
@@ -32,6 +33,12 @@ def _client_cabinet_records():
     return Record.objects.select_related("lawyer", "representative_user").prefetch_related(
         "contracts__surcharges", "documents"
     )
+
+
+def _check_employee_portal_access(request, record):
+    user = request.user
+    if user.is_authenticated and user.companys_id == record.companys_id and has_custom_lead_visibility(user):
+        get_object_or_404(restrict_by_lead_visibility(Record.objects.all(), user), pk=record.pk)
 
 
 def _render_client_cabinet(request, record):
@@ -92,8 +99,9 @@ def _render_client_cabinet(request, record):
 
 @login_required
 def client_informs(request, pk):
+    records = restrict_by_lead_visibility(_client_cabinet_records(), request.user)
     record = get_object_or_404(
-        _client_cabinet_records(),
+        records,
         id=pk,
         companys=request.user.companys,
     )
@@ -105,12 +113,14 @@ def client_portal(request, token):
         _client_cabinet_records(),
         client_access_token=token,
     )
+    _check_employee_portal_access(request, record)
     return _render_client_cabinet(request, record)
 
 
 @require_POST
 def client_document_upload(request, token):
     record = get_object_or_404(Record, client_access_token=token)
+    _check_employee_portal_access(request, record)
     form = ClientDocumentUploadForm(request.POST, request.FILES)
 
     if not form.is_valid():
@@ -154,6 +164,7 @@ def client_document_download(request, token, doc_id):
         id=doc_id,
         record__client_access_token=token,
     )
+    _check_employee_portal_access(request, document.record)
     try:
         return build_document_download_response(document)
     except (OSError, URLError, ValueError):

@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from contract.models import Contract
 from leads.access import status_matches
+from leads.record_scope import restrict_by_lead_visibility
 
 from .forms import Surcharge_form
 from .models import Surcharge
@@ -281,7 +282,7 @@ def salary_export(request):
 @login_required
 def cost(request, pk):
     contract = get_object_or_404(
-        Contract.objects.select_related("record"),
+        restrict_by_lead_visibility(Contract.objects.select_related("record"), request.user, "record_id"),
         id=pk,
         record__companys=request.user.companys,
     )
@@ -347,7 +348,7 @@ def delete_surcharge(request, pk):
         messages.warning(request, "Нет прав для удаления доплаты")
         return redirect("all_leads")
     surcharge = get_object_or_404(
-        Surcharge.objects.select_related("contract__record"),
+        restrict_by_lead_visibility(Surcharge.objects.select_related("contract__record"), request.user, "contract__record_id"),
         id=pk,
         contract__record__companys=request.user.companys,
     )
@@ -364,7 +365,7 @@ def mark_surcharge_paid(request, pk):
         messages.warning(request, "Подтвердить внесение доплаты может только администратор или менеджер")
         return redirect("all_leads")
     surcharge = get_object_or_404(
-        Surcharge.objects.select_related("contract__record"),
+        restrict_by_lead_visibility(Surcharge.objects.select_related("contract__record"), request.user, "contract__record_id"),
         id=pk,
         contract__record__companys=request.user.companys,
     )

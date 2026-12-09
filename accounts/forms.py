@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
 from felial.models import Felial
+from leads.status_utils import ALL_LEAD_STATUS_CHOICES
 
 User = get_user_model()
 
@@ -151,6 +152,19 @@ class AddSuperEmployeesForm(UniqueEmailMixin, UserCreationForm):
 
 
 class EmployeeUpdateForm(SalaryFieldsMixin, UniqueEmailMixin, forms.ModelForm):
+    ACCESS_MODE_CHOICES = (("role", "По правилам роли"), ("custom", "Выбрать статусы"))
+    ACCESS_FIELDS = {"visible_mode", "visible_statuses", "editable_mode", "editable_statuses", "assignment_mode", "phone_mode"}
+    visible_mode = forms.ChoiceField(label="Видимость по статусам", choices=ACCESS_MODE_CHOICES, required=False, initial="role")
+    visible_statuses = forms.MultipleChoiceField(label="Видимые статусы", required=False, widget=forms.CheckboxSelectMultiple)
+    editable_mode = forms.ChoiceField(label="Смена статуса", choices=ACCESS_MODE_CHOICES, required=False, initial="role")
+    editable_statuses = forms.MultipleChoiceField(label="В какие статусы можно переводить", choices=ALL_LEAD_STATUS_CHOICES, required=False, widget=forms.CheckboxSelectMultiple)
+    assignment_mode = forms.ChoiceField(label="Назначение заявок", choices=(
+        ("role", "По правилам роли"), ("all", "Все в своей зоне доступа"),
+        ("mine", "Только назначенные мне"), ("not_mine", "Только не назначенные мне"),
+    ), required=False, initial="role")
+    phone_mode = forms.ChoiceField(label="Номера телефонов", choices=(
+        ("role", "По правилам роли"), ("show", "Показывать всегда"), ("hide", "Скрывать"),
+    ), required=False, initial="role")
     password = forms.CharField(
         label="Новый пароль",
         required=False,
@@ -160,8 +174,32 @@ class EmployeeUpdateForm(SalaryFieldsMixin, UniqueEmailMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
+        # A profile edit must not require re-selecting an optional branch.
+        self.fields["felial"].required = False
         if user:
             self.fields["felial"].queryset = Felial.objects.filter(companys=user.companys)
+
+        from leads.models import Record
+
+        rules = self.instance.lead_access_rules or {}
+        visible_choices = dict(ALL_LEAD_STATUS_CHOICES)
+        if self.instance.companys_id:
+            existing_statuses = Record.objects.filter(companys_id=self.instance.companys_id).order_by("status").values_list("status", flat=True).distinct()
+            for status in existing_statuses:
+                if status:
+                    visible_choices.setdefault(status, status)
+        for status in rules.get("visible_statuses", ()):
+            visible_choices.setdefault(status, status)
+        self.fields["visible_statuses"].choices = list(visible_choices.items())
+        for mode, key in (("visible_mode", "visible_statuses"), ("editable_mode", "editable_statuses")):
+            if key in rules:
+                self.initial[mode] = "custom"
+                self.initial[key] = rules[key]
+        self.initial["assignment_mode"] = rules.get("assignment", "role")
+        self.initial["phone_mode"] = rules.get("phone", "role")
+
+    def profile_fields(self):
+        return [field for field in self if field.name not in self.ACCESS_FIELDS]
 
     class Meta:
         model = User
@@ -174,6 +212,12 @@ class EmployeeUpdateForm(SalaryFieldsMixin, UniqueEmailMixin, forms.ModelForm):
             "percent",
             "bet",
             "password",
+            "visible_mode",
+            "visible_statuses",
+            "editable_mode",
+            "editable_statuses",
+            "assignment_mode",
+            "phone_mode",
         )
         widgets = {
             "type_zp": forms.Select(attrs={"class": "form-control"}),
@@ -184,6 +228,20 @@ class EmployeeUpdateForm(SalaryFieldsMixin, UniqueEmailMixin, forms.ModelForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         password = self.cleaned_data.get("password")
+
+        rules = dict(user.lead_access_rules or {})
+        for mode, key in (("visible_mode", "visible_statuses"), ("editable_mode", "editable_statuses"),
+                          ("assignment_mode", "assignment"), ("phone_mode", "phone")):
+            if self.add_prefix(mode) not in self.data:
+                continue
+            value = self.cleaned_data[mode]
+            if value == "custom":
+                rules[key] = self.cleaned_data[key]
+            elif value and value != "role":
+                rules[key] = value
+            else:
+                rules.pop(key, None)
+        user.lead_access_rules = rules or None
 
         if password:
             user.set_password(password)

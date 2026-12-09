@@ -7,7 +7,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.models import User
 from cost.models import Surcharge
+from leads.access import hides_lead_phone
 from leads.models import Record
+from leads.record_scope import restrict_by_lead_visibility
 
 from .forms import AddRepresentativeEventForm, AddCallEventForm, AddOfficeBookingFromRecordForm
 from .models import Booking, RepresentativeBooking, CallBooking
@@ -204,6 +206,10 @@ def smart_calendar(request):
         unassigned_bookings = base_office_bookings.filter(employees__isnull=True).select_related("client")
         call_bookings = CallBooking.objects.none()
 
+    bookings = restrict_by_lead_visibility(bookings, request.user, "client_id")
+    call_bookings = restrict_by_lead_visibility(call_bookings, request.user, "client_id")
+    office_day_bookings = restrict_by_lead_visibility(office_day_bookings, request.user, "client_id")
+    unassigned_bookings = restrict_by_lead_visibility(unassigned_bookings, request.user, "client_id")
     surcharges = None
     if can_view_all_surcharges:
         surcharges = Surcharge.objects.filter(
@@ -237,6 +243,9 @@ def smart_calendar(request):
         "use_office_booking_list": use_office_booking_list,
         "is_solo_calendar": _is_solo_admin(request.user),
     }
+    if surcharges is not None:
+        context["surcharges"] = restrict_by_lead_visibility(surcharges, request.user, "contract__record_id")
+    context["hide_lead_phone"] = hides_lead_phone(request.user)
     return render(request, "calendar.html", context)
 
 
@@ -271,7 +280,7 @@ def representative_calendar(request):
         reps = reps.filter(id=request.user.id)
 
     context = {
-        "bookings": bookings.order_by("time"),
+        "bookings": restrict_by_lead_visibility(bookings, request.user, "client_id").order_by("time"),
         "selected_date": selected_date,
         "previous_date": prev_date,
         "next_date": next_date,
@@ -326,7 +335,8 @@ def add_call_event(request, pk):
         messages.warning(request, "Назначать созвон может только юрист первичник или директор ЮПП")
         return redirect("record", pk=pk)
 
-    record = get_object_or_404(Record, id=pk, companys=request.user.companys)
+    records = restrict_by_lead_visibility(Record.objects.all(), request.user)
+    record = get_object_or_404(records, id=pk, companys=request.user.companys)
     if request.user.felial_id and record.felial_id and request.user.felial_id != record.felial_id:
         messages.warning(request, "Нет доступа к заявке другого филиала")
         return redirect("record", pk=pk)
@@ -376,7 +386,8 @@ def add_office_booking(request, pk):
         messages.warning(request, "Недостаточно прав для записи в офис")
         return redirect("record", pk=pk)
 
-    record = get_object_or_404(Record, id=pk, companys=request.user.companys)
+    records = restrict_by_lead_visibility(Record.objects.all(), request.user)
+    record = get_object_or_404(records, id=pk, companys=request.user.companys)
 
     form = AddOfficeBookingFromRecordForm(
         user=request.user,
@@ -411,7 +422,10 @@ def add_office_booking(request, pk):
 
 @login_required
 def delete_come(request, pk):
-    del_come = get_object_or_404(Booking, client_id=pk, companys=request.user.companys)
+    del_come = get_object_or_404(
+        restrict_by_lead_visibility(Booking.objects.all(), request.user, "client_id"),
+        client_id=pk, companys=request.user.companys,
+    )
     del_come.delete()
     messages.success(request, "Вы успешно удалили запись на прием")
     return redirect("all_leads")
@@ -419,7 +433,10 @@ def delete_come(request, pk):
 
 @login_required
 def come_True(request, pk):
-    bookin = get_object_or_404(Booking, client_id=pk, companys=request.user.companys)
+    bookin = get_object_or_404(
+        restrict_by_lead_visibility(Booking.objects.all(), request.user, "client_id"),
+        client_id=pk, companys=request.user.companys,
+    )
     bookin.come = 1
     bookin.save()
     return redirect("all_leads")
@@ -427,7 +444,10 @@ def come_True(request, pk):
 
 @login_required
 def come_False(request, pk):
-    bookin = get_object_or_404(Booking, client_id=pk, companys=request.user.companys)
+    bookin = get_object_or_404(
+        restrict_by_lead_visibility(Booking.objects.all(), request.user, "client_id"),
+        client_id=pk, companys=request.user.companys,
+    )
     bookin.come = 0
     bookin.save()
     return redirect("all_leads")

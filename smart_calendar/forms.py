@@ -2,6 +2,7 @@ from django import forms
 
 from accounts.models import User
 from leads.models import Record
+from leads.record_scope import restrict_by_lead_visibility
 
 from .models import Booking, RepresentativeBooking, CallBooking
 
@@ -47,7 +48,7 @@ class AddEventForm(forms.ModelForm):
         )
         if self.user.felial_id:
             clients_queryset = clients_queryset.filter(felial_id=self.user.felial_id)
-        self.fields["client"].queryset = clients_queryset
+        self.fields["client"].queryset = restrict_by_lead_visibility(clients_queryset, self.user)
         self.fields["time"].choices = [(t, t) for t in available_times if t != "none"]
 
     class Meta:
@@ -79,7 +80,7 @@ class AddRepresentativeEventForm(forms.ModelForm):
         ).order_by("-created_at")
         if self.user.felial_id:
             clients_queryset = clients_queryset.filter(felial_id=self.user.felial_id)
-        self.fields["client"].queryset = clients_queryset
+        self.fields["client"].queryset = restrict_by_lead_visibility(clients_queryset, self.user)
         self.fields["time"].choices = [(t, t) for t in available_times if t != "none"]
 
     class Meta:

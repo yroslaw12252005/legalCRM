@@ -689,7 +689,7 @@
             {% for recording in call_recordings %}
             <div class="recording-item">
                 <div class="recording-meta">
-                    <span>{{ recording.phone }}</span>
+                    {% if not hide_lead_phone %}<span>{{ recording.phone }}</span>{% endif %}
                     <span>
                         {% if recording.call_started_at %}
                             {{ recording.call_started_at|date:"d.m.Y H:i:s" }}
@@ -697,11 +697,11 @@
                             Дата не указана
                         {% endif %}
                     </span>
-                    <span>{{ recording.file_name }}</span>
+                    {% if not hide_lead_phone %}<span>{{ recording.file_name }}</span>{% endif %}
                 </div>
-                <audio controls preload="none">
+                {% if not hide_lead_phone %}<audio controls preload="none">
                     <source src="{{ recording.source_url }}">
-                </audio>
+                </audio>{% endif %}
                 <a href="{% url 'download_call' recording.id %}" class="btn btn-primary">Скачать запись</a>
             </div>
             {% endfor %}
@@ -753,7 +753,7 @@
   <p class="lead_description">коментарие: {{ record.description }} </p>
   <div class="lead-id">
     <p class="id">id: {{ record.id }}</p>
-    <p class="phone">телефон: {{ record.phone }}</p>
+    <p class="phone">телефон: {{ record_phone }}</p>
     <p class="date">дата поступления: {{ record.created_at }}</p>
   </div>
 
@@ -820,7 +820,7 @@
           <h3 class="card-title"><strong>{{ record.name }}</strong></h3>
           <p class="card-text">{{ record.description }}</p>
           <p class="card-text"><strong>ID: </strong> {{ record.id }}</p>
-          <p class="card-text"><strong>Телефон: </strong> {{ record.phone }}</p>
+          <p class="card-text"><strong>Телефон: </strong> {{ record_phone }}</p>
           <p class="card-text"><strong>Дата поступления: </strong> {{ record.created_at }}</p>
           <form method="post">
                             {% csrf_token %}

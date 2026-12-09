@@ -38,8 +38,8 @@
         <tbody>
           {% for recording in recordings %}
             <tr>
-              <td>{{ recording.phone }}</td>
-              <td>{{ recording.operator_phone|default:"-" }}</td>
+              <td>{% if hide_phone %}—{% else %}{{ recording.phone }}{% endif %}</td>
+              <td>{% if hide_phone %}—{% else %}{{ recording.operator_phone|default:"-" }}{% endif %}</td>
               <td>
                 {% if recording.call_started_at %}
                   {{ recording.call_started_at|date:"d.m.Y H:i:s" }}
@@ -47,7 +47,7 @@
                   -
                 {% endif %}
               </td>
-              <td>{{ recording.file_name }}</td>
+              <td>{% if hide_phone %}Запись звонка{% else %}{{ recording.file_name }}{% endif %}</td>
               <td class="text-end">
                 {% if user.companys.is_demo %}
                   <span class="badge bg-secondary">Демо-запись</span>

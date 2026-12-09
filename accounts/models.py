@@ -69,6 +69,7 @@ class User(AbstractUser):
         "Учётная запись заблокирована",
         default=False,
     )
+    lead_access_rules = models.JSONField(null=True, blank=True)
     onboarding_version = models.PositiveSmallIntegerField(
         "Пройденная версия обучения",
         default=0,

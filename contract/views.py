@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from leads.access import status_matches
 from leads.models import Record
+from leads.record_scope import restrict_by_lead_visibility
 
 from .forms import ContractForm, ContractSurchargeFormSet
 from .models import Contract
@@ -46,7 +47,8 @@ def _contract_form_context(form, surcharge_formset, record, page_title, contract
 
 @login_required
 def add_contract(request, record_id):
-    record = get_object_or_404(Record, id=record_id, companys=request.user.companys)
+    records = restrict_by_lead_visibility(Record.objects.all(), request.user)
+    record = get_object_or_404(records, id=record_id, companys=request.user.companys)
     if not _can_manage_contracts(request.user):
         messages.warning(request, "Нет прав для создания договора")
         return redirect("record", pk=record.id)
@@ -85,7 +87,7 @@ def add_contract(request, record_id):
 @login_required
 def edit_contract(request, pk):
     contract = get_object_or_404(
-        Contract.objects.select_related("record"),
+        restrict_by_lead_visibility(Contract.objects.select_related("record"), request.user, "record_id"),
         id=pk,
         record__companys=request.user.companys,
     )

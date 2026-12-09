@@ -52,7 +52,8 @@ from .forms import (
     RecordCommentKCForm,
     RecordCommentOPForm,
 )
-from .access import can_transfer_to_representative, status_matches
+from .access import can_search_lead_phone, can_transfer_to_representative, hides_lead_phone, status_matches
+from .record_scope import has_custom_lead_visibility, restrict_by_lead_visibility
 from .audit import can_view_record_audit, write_record_audit
 from .novofon import run_monitor_iteration
 from .status_utils import can_edit_status
@@ -244,14 +245,12 @@ def can_manage_documents(user):
 
 
 def _record_for_user_or_404(request, pk):
-    return get_object_or_404(
-        Record.objects.select_related("lawyer", "representative_user"),
-        id=pk,
-        companys=request.user.companys,
-    )
+    records = Record.objects.filter(companys_id=request.user.companys_id).select_related("lawyer", "representative_user")
+    return get_object_or_404(restrict_by_lead_visibility(records, request.user), pk=pk)
 
 def _booking_for_user_or_404(request, pk):
-    return get_object_or_404(Booking, id=pk, companys=request.user.companys)
+    bookings = restrict_by_lead_visibility(Booking.objects.all(), request.user, "client_id")
+    return get_object_or_404(bookings, id=pk, companys=request.user.companys)
 
 async def can_manage_documents_async(request):
     return await sync_to_async(
@@ -525,6 +524,7 @@ async def record(request, pk):
     contracts = await get_contracts()
     get_documents = sync_to_async(lambda: list(RecordDocument.objects.filter(record=record)), thread_sensitive=True)
     documents = await get_documents()
+    hide_lead_phone = hides_lead_phone(current_user)
     can_view_call_recordings = can_view_recordings(current_user)
     if can_view_call_recordings:
         get_call_recordings = sync_to_async(
@@ -610,6 +610,11 @@ async def record(request, pk):
         get_status_com = await get_booking(client_id=pk, companys_id=record.companys_id)
 
     async def render_record_page(current_record=record):
+        if request.method == "POST" and has_custom_lead_visibility(current_user):
+            try:
+                await get_record(request, pk)
+            except Http404:
+                return redirect("all_leads")
         audit_page = None
         if show_audit:
             audit_page = await sync_to_async(Paginator(current_record.audit_events.all(), 20).get_page)(
@@ -640,6 +645,7 @@ async def record(request, pk):
                 "can_manage_documents": request.can_manage_documents,
                 "call_recordings": call_recordings,
                 "can_view_call_recordings": can_view_call_recordings,
+                "hide_lead_phone": hide_lead_phone,
             },
         )
 
@@ -784,7 +790,10 @@ async def delete_doc(request, pk):
         await sync_to_async(messages.warning, thread_sensitive=True)(request, "Нет прав для удаления документа")
         return await sync_to_async(redirect, thread_sensitive=True)("all_leads")
 
-    get_document = sync_to_async(RecordDocument.objects.select_related("record").get)
+    @sync_to_async
+    def get_document(**filters):
+        documents = restrict_by_lead_visibility(RecordDocument.objects.select_related("record"), request.user, "record_id")
+        return documents.get(**filters)
     delete_document = sync_to_async(lambda instance: instance.delete())
     get_user_company_id = sync_to_async(lambda: request.user.companys_id, thread_sensitive=True)
     try:
@@ -894,6 +903,8 @@ def update_record(request, pk):
     record = _record_for_user_or_404(request, pk)
     can_edit_main = _can_edit_record_main(request.user)
     edit_form = RecordEditForm(request.POST or None, instance=record)
+    if hides_lead_phone(request.user):
+        edit_form.fields.pop("phone", None)
     comment_kc_form = RecordCommentKCForm(request.POST or None, instance=record)
     comment_upp_form = RecordCommentForm(request.POST or None, instance=record)
     comment_op_form = RecordCommentOPForm(request.POST or None, instance=record)
@@ -1002,7 +1013,8 @@ def download_document(request, doc_id):
         return redirect("all_leads")
 
     try:
-        document = RecordDocument.objects.select_related("record").get(id=doc_id)
+        documents = restrict_by_lead_visibility(RecordDocument.objects.select_related("record"), request.user, "record_id")
+        document = documents.get(id=doc_id)
     except RecordDocument.DoesNotExist:
         raise Http404("Документ не найден")
 
@@ -1163,12 +1175,11 @@ class SearchView(ListView):
         query = (self.request.GET.get('q') or '').strip()
         if not query or not self.request.user.is_authenticated:
             return Record.objects.none()
-        return Record.objects.filter(companys=self.request.user.companys).filter(
-            Q(name__icontains=query) |  # Поиск по части имени
-            Q(phone__icontains=query)|
-            Q(id__icontains=query)|
-            Q(description__icontains=query)
-        )
+        records = Record.objects.filter(companys_id=self.request.user.companys_id)
+        filters = Q(name__icontains=query) | Q(id__icontains=query) | Q(description__icontains=query)
+        if can_search_lead_phone(self.request.user):
+            filters |= Q(phone__icontains=query)
+        return restrict_by_lead_visibility(records, self.request.user).filter(filters)
 
 @csrf_exempt
 @require_http_methods(["POST", "OPTIONS"])  # Изменить это
@@ -1278,6 +1289,9 @@ def get_time(request):
             call_bookings = base_call_bookings.filter(registrar=employee_id)
         day_link_name = "calendar"
 
+        bookings = restrict_by_lead_visibility(bookings, request.user, "client_id")
+        if day_link_name == "calendar":
+            call_bookings = restrict_by_lead_visibility(call_bookings, request.user, "client_id")
         bookings_per_day = defaultdict(int)
         calls_per_day = defaultdict(int)
         for booking in bookings:
@@ -1314,6 +1328,7 @@ def get_time(request):
                             contract__record__employees_UPP=request.user.username,
                         )
                     )
+                base_surcharges = restrict_by_lead_visibility(base_surcharges, request.user, "contract__record_id")
                 for surcharge in base_surcharges:
                     current_day = surcharge.dat.date() if surcharge.dat else None
                     if current_day and start_date <= current_day < end_date:
