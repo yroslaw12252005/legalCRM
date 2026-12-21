@@ -22,7 +22,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
-# Quick-start development settings - unsuitable for production
+# Quick-start development settings - unsu itable for production
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
@@ -154,7 +154,7 @@ USE_I18N = True  # Включить интернационализацию
 USE_L10N = True  # Локализация форматов дат/чисел
 USE_TZ = True  # Использовать часовой пояс
 
-
+  
 CSRF_TRUSTED_ORIGINS = ["https://rosscrm.ru","https://87.249.53.222",'https://127.0.0.1']
 
 
