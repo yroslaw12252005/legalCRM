@@ -16,6 +16,7 @@ urlpatterns = [
     path("excel/import/", views.import_records_from_excel, name="import_records_from_excel"),
     path("register/", include('accounts.urls'), name='register'),
     path('get_time/', views.get_time, name='get_time'),
+    path('novofon/webhook/', views.novofon_incoming_call_webhook, name='novofon_webhook'),
 ]
 # path("delete_record/<int:pk>/", views.delete_record, name='delete_record'),
 #path("update_record/<int:pk>/", views.update_record, name='update_record'),

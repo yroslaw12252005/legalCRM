@@ -26,14 +26,14 @@ NOVOFON_STATE_FILE = Path(settings.BASE_DIR) / ".novofon_monitor_state.json"
 NOVOFON_DEFAULT_COMPANY_ID = int(os.getenv("NOVOFON_DEFAULT_COMPANY_ID", "1"))
 NOVOFON_DEFAULT_FELIAL_ID = int(os.getenv("NOVOFON_DEFAULT_FELIAL_ID", "5"))
 NOVOFON_API_KEY = "appid_346882"
-NOVOFON_API_SECRET = "0t1nz2j9qypmvz0codzc3g748yk1gtle394g6av2"
+NOVOFON_API_SECRET = "g0lllk28bmp6299l3el92oczvi723jbfgftubt74"
 NOVOFON_POLL_SECONDS = int(os.getenv("NOVOFON_POLL_SECONDS", "15"))
 NOVOFON_INITIAL_LOOKBACK_SECONDS = int(os.getenv("NOVOFON_INITIAL_LOOKBACK_SECONDS", "120"))
 NOVOFON_RECENT_IDS_LIMIT = 500
 NOVOFON_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 NOVOFON_LOCK_FILE = Path(settings.BASE_DIR) / ".novofon_monitor.lock"
 NOVOFON_LOCK_STALE_SECONDS = int(os.getenv("NOVOFON_LOCK_STALE_SECONDS", "120"))
-NOVOFON_AUTO_MONITOR = os.getenv("NOVOFON_AUTO_MONITOR", "true").lower() in {"1", "true", "yes", "on"}
+NOVOFON_AUTO_MONITOR = os.getenv("NOVOFON_AUTO_MONITOR", "false").lower() in {"1", "true", "yes", "on"}
 
 logger = logging.getLogger(__name__)
 _monitor_start_lock = threading.Lock()

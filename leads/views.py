@@ -3,7 +3,7 @@ import os
 import hmac
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.http import Http404
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.paginator import Paginator
@@ -55,7 +55,7 @@ from .forms import (
 from .access import can_search_lead_phone, can_transfer_to_representative, hides_lead_phone, status_matches
 from .record_scope import has_custom_lead_visibility, restrict_by_lead_visibility
 from .audit import can_view_record_audit, write_record_audit
-from .novofon import run_monitor_iteration
+from .novofon import NOVOFON_API_SECRET, NOVOFON_DEFAULT_COMPANY_ID, NOVOFON_DEFAULT_FELIAL_ID
 from .status_utils import can_edit_status
 from .document_download import build_document_download_response
 
@@ -1371,10 +1371,6 @@ def get_time(request):
     
     return HttpResponse("Метод не разрешён", status=405)
 
-NOVOFON_API_KEY = "appid_346882"
-NOVOFON_API_SECRET = "0t1nz2j9qypmvz0codzc3g748yk1gtle394g6av2"
-NOVOFON_DEFAULT_COMPANY_ID = 1
-NOVOFON_DEFAULT_FELIAL_ID = 5
 NOVOFON_INCOMING_EVENTS = {"NOTIFY_START", "NOTIFY_INTERNAL"}
 
 
@@ -1472,27 +1468,3 @@ def novofon_incoming_call_webhook(request):
     )
 
 
-@csrf_exempt
-@require_POST
-def novofon_incoming_call_webhook(request):
-    api_key = "appid_346882"
-    api_secret = "uu9e61bqv98382tph38cpvgge6ievo4ohnyz7zsq"
-
-    try:
-        result = run_monitor_iteration(api_key, api_secret)
-    except Exception as exc:
-        return JsonResponse({"status": "error", "message": str(exc)}, status=500)
-
-    response_status = 201 if result["created"] else 200
-    return JsonResponse(
-        {
-            "status": "ok",
-            "processed": result["processed"],
-            "created": result["created"],
-            "exists": result["exists"],
-            "skipped": result["skipped"],
-            "window_start": result["window_start"].strftime("%Y-%m-%d %H:%M:%S"),
-            "window_end": result["window_end"].strftime("%Y-%m-%d %H:%M:%S"),
-        },
-        status=response_status,
-    )
