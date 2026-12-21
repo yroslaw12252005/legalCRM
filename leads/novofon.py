@@ -33,7 +33,8 @@ NOVOFON_RECENT_IDS_LIMIT = 500
 NOVOFON_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 NOVOFON_LOCK_FILE = Path(settings.BASE_DIR) / ".novofon_monitor.lock"
 NOVOFON_LOCK_STALE_SECONDS = int(os.getenv("NOVOFON_LOCK_STALE_SECONDS", "120"))
-NOVOFON_AUTO_MONITOR = os.getenv("NOVOFON_AUTO_MONITOR", "false").lower() in {"1", "true", "yes", "on"}
+NOVOFON_AUTO_MONITOR = os.getenv("NOVOFON_AUTO_MONITOR", "true").lower() in {"1", "true", "yes", "on"}
+NOVOFON_MONITOR_TODAY = os.getenv("NOVOFON_MONITOR_TODAY", "true").lower() in {"1", "true", "yes", "on"}
 
 logger = logging.getLogger(__name__)
 _monitor_start_lock = threading.Lock()
@@ -93,6 +94,10 @@ def build_monitor_window(state, lookback_seconds=NOVOFON_INITIAL_LOOKBACK_SECOND
     else:
         now = datetime.now()
 
+    if NOVOFON_MONITOR_TODAY:
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        return start, now
+
     if state.get("last_end"):
         start = datetime.fromisoformat(state["last_end"])
         if settings.USE_TZ and timezone.is_naive(start):
@@ -104,26 +109,36 @@ def build_monitor_window(state, lookback_seconds=NOVOFON_INITIAL_LOOKBACK_SECOND
 
 
 def fetch_incoming_pbx_calls(api_key, api_secret, start_dt, end_dt, session=None):
-    params = {
-        "start": start_dt.strftime(NOVOFON_TIME_FORMAT),
-        "end": end_dt.strftime(NOVOFON_TIME_FORMAT),
-        "version": 2,
-        "call_type": "in",
-        "limit": 1000,
-    }
-    headers = build_auth_header(NOVOFON_PBX_STATS_METHOD, params, api_key, api_secret)
     client = session or requests
-    response = client.get(
-        f"{NOVOFON_API_BASE_URL}{NOVOFON_PBX_STATS_METHOD}",
-        params=params,
-        headers=headers,
-        timeout=30,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    if payload.get("status") != "success":
-        raise RuntimeError(payload.get("message", "Novofon API returned error"))
-    return payload.get("stats", [])
+    stats = []
+    skip = 0
+
+    while True:
+        params = {
+            "start": start_dt.strftime(NOVOFON_TIME_FORMAT),
+            "end": end_dt.strftime(NOVOFON_TIME_FORMAT),
+            "version": 2,
+            "call_type": "in",
+            "skip": skip,
+            "limit": 1000,
+        }
+        headers = build_auth_header(NOVOFON_PBX_STATS_METHOD, params, api_key, api_secret)
+        response = client.get(
+            f"{NOVOFON_API_BASE_URL}{NOVOFON_PBX_STATS_METHOD}",
+            params=params,
+            headers=headers,
+            timeout=30,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("status") != "success":
+            raise RuntimeError(payload.get("message", "Novofon API returned error"))
+
+        page = payload.get("stats", [])
+        stats.extend(page)
+        if len(page) < 1000:
+            return stats
+        skip += len(page)
 
 
 def ensure_default_entities():
