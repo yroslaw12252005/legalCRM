@@ -56,6 +56,7 @@ STATUS_REPRESENTATIVE = "Представитель"
 
 LEAD_STATUS_NEW = "Новая"
 LEAD_STATUS_OFFICE = "Запись в офис"
+UNPROCESSED_LEAD_STATUSES = ("Перезвон", "Недозвон")
 DEFAULT_RECORDS_PER_PAGE = 100
 UNASSIGNED_FILTER_VALUE = "unassigned"
 UNASSIGNED_EMPLOYEE_VALUES = {
@@ -310,7 +311,13 @@ def all_leads(request):
 
     base_records = _with_booking_come(_visible_records_for_user(_base_records_for_user(request.user), request.user))
 
+    unprocessed_count = base_records.filter(status__in=UNPROCESSED_LEAD_STATUSES).count()
+    show_unprocessed = request.GET.get("pending") == "1"
+
     get_records = base_records
+
+    if show_unprocessed:
+        get_records = get_records.filter(status__in=UNPROCESSED_LEAD_STATUSES)
 
     try:
         date_from = date.fromisoformat(selected_date_from) if selected_date_from else None
@@ -514,6 +521,8 @@ def all_leads(request):
             "records": page_obj.object_list,
             "page_obj": page_obj,
             "total_records": paginator.count,
+            "unprocessed_count": unprocessed_count,
+            "show_unprocessed": show_unprocessed,
             "records_per_page": DEFAULT_RECORDS_PER_PAGE,
             "page_query_prefix": f"{query_string}&" if query_string else "",
 

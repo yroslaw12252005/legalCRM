@@ -22,6 +22,44 @@
       margin: 0 24px;
       overflow-x: auto;
     }
+    .unprocessed-leads-panel {
+      margin: 0 24px 16px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border: 1px solid #fecaca;
+      border-radius: 12px;
+      background: #fff1f2;
+      color: #991b1b;
+    }
+    .unprocessed-leads-panel__text {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .unprocessed-leads-panel__count {
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .unprocessed-leads-panel__button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: #dc2626;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .unprocessed-leads-panel__button:hover {
+      background: #b91c1c;
+    }
     table.crm-table {
       width: 100%;
       border-collapse: separate;
@@ -230,6 +268,14 @@
       .crm-table-wrapper {
         margin: 0 8px;
       }
+      .unprocessed-leads-panel {
+        margin: 0 8px 12px;
+        align-items: stretch;
+        flex-direction: column;
+      }
+      .unprocessed-leads-panel__button {
+        width: 100%;
+      }
       table.crm-table th,
       table.crm-table td {
         font-size: 13px;
@@ -260,6 +306,17 @@
 
 {% if user.is_authenticated %}
 <div class="crm-container">
+  <div class="unprocessed-leads-panel" aria-label="Необработанные заявки">
+    <div class="unprocessed-leads-panel__text">
+      <span>У вас не обработано заявок:</span>
+      <span class="unprocessed-leads-panel__count">{{ unprocessed_count }}</span>
+    </div>
+    {% if show_unprocessed %}
+      <a class="unprocessed-leads-panel__button" href="{% url 'all_leads' %}">Показать все заявки</a>
+    {% else %}
+      <a class="unprocessed-leads-panel__button" href="{% url 'all_leads' %}?pending=1">Посмотреть</a>
+    {% endif %}
+  </div>
   <form method="post" action="{% url 'all_leads_bulk_in_work' %}" id="bulkInWorkForm">
     {% csrf_token %}
     <div class="crm-table-wrapper" data-tour="lead-list">
