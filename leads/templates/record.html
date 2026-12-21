@@ -700,7 +700,7 @@
                     {% if not hide_lead_phone %}<span>{{ recording.file_name }}</span>{% endif %}
                 </div>
                 {% if not hide_lead_phone %}<audio controls preload="none">
-                    <source src="{{ recording.source_url }}">
+                    <source src="{{ recording.source_url }}" type="audio/mpeg">
                 </audio>{% endif %}
                 <a href="{% url 'download_call' recording.id %}" class="btn btn-primary">Скачать запись</a>
             </div>

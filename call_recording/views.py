@@ -35,26 +35,9 @@ def build_safe_url(url):
 
 
 def build_recording_source_url(recording):
-    safe_file_url = build_safe_url(recording.file_url)
-    if not recording.s3_key:
-        return safe_file_url
-
-    parsed = urlsplit(recording.file_url)
-    quoted_s3_key = quote(recording.s3_key, safe="/")
-
-    # For old rows, file_url can already point to the real object while s3_key no longer matches it.
-    if parsed.path.endswith(quoted_s3_key):
-        return urlunsplit(
-            (
-                parsed.scheme,
-                parsed.netloc,
-                f"/{quoted_s3_key}",
-                parsed.query,
-                parsed.fragment,
-            )
-        )
-
-    return safe_file_url
+    # file_url already contains the bucket name. Rebuilding the path from s3_key
+    # drops the bucket and makes the browser request a non-existent object.
+    return build_safe_url(recording.file_url)
 
 
 def build_recording_download_urls(recording):
