@@ -1382,6 +1382,11 @@ def _normalize_phone_value(phone):
     if not digits:
         return ""
 
+    if len(digits) % 2 == 0:
+        half = len(digits) // 2
+        if digits[:half] == digits[half:]:
+            digits = digits[:half]
+
     return f"+{digits}"
 
 

@@ -355,7 +355,7 @@
           {% if records %}
             {% for record in records %}
                 {% get_record_phone user record record.booking_come as record_phone %}
-                <tr class="{% if record.paid_online == 1 and record.status == 'Онлайн' %}crm-row-paid-online{% endif %}{% if record.booking_come == 0 %} crm-row-not-came{% elif record.booking_come == 1 %} crm-row-came{% endif %}">
+                <tr class="{% if record.paid_online == 1 and record.status == 'Онлайн' %}crm-row-paid-online{% endif %}{% if record.booking_come == 0 %} crm-row-not-came{% elif record.booking_come == 1 %} crm-row-came{% endif %}" data-record-url="{% url 'record' record.id %}" role="link" tabindex="0" style="cursor: pointer;" onclick="if (!event.target.closest('input,button,select,textarea,a')) window.location.href=this.dataset.recordUrl;" onkeydown="if (event.key === 'Enter') window.location.href=this.dataset.recordUrl;">
                   {% if can_bulk_send_to_work or can_assign_kc or can_assign_upp or can_send_to_representative or can_assign_rep or can_send_sms or can_change_status %}
                     <td>
                       <input type="checkbox" class="record-checkbox" name="selected_records" value="{{ record.id }}">
