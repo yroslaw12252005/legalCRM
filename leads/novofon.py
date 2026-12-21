@@ -69,8 +69,8 @@ def build_auth_header(method_path, params, api_key, api_secret):
             api_secret.encode("utf-8"),
             signature_payload.encode("utf-8"),
             hashlib.sha1,
-        ).digest()
-    ).decode("utf-8")
+        ).hexdigest().encode("ascii")
+    ).decode("ascii")
     return {"Authorization": f"{api_key}:{signature}"}
 
 

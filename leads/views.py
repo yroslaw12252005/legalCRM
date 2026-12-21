@@ -1397,8 +1397,8 @@ def _novofon_signature_for_incoming_call(payload):
         NOVOFON_API_SECRET.encode("utf-8"),
         signing_string.encode("utf-8"),
         hashlib.sha1,
-    ).digest()
-    return base64.b64encode(digest).decode("utf-8")
+    ).hexdigest().encode("ascii")
+    return base64.b64encode(digest).decode("ascii")
 
 
 def _get_novofon_request_signature(request):
