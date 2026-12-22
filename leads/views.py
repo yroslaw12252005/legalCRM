@@ -55,7 +55,12 @@ from .forms import (
 from .access import can_search_lead_phone, can_transfer_to_representative, hides_lead_phone, status_matches
 from .record_scope import has_custom_lead_visibility, restrict_by_lead_visibility
 from .audit import can_view_record_audit, write_record_audit
-from .novofon import NOVOFON_API_SECRET, NOVOFON_DEFAULT_COMPANY_ID, NOVOFON_DEFAULT_FELIAL_ID
+from .novofon import (
+    NOVOFON_API_SECRET,
+    NOVOFON_DEFAULT_COMPANY_ID,
+    NOVOFON_DEFAULT_FELIAL_ID,
+    start_employee_call,
+)
 from .status_utils import can_edit_status
 from .document_download import build_document_download_response
 
@@ -69,6 +74,7 @@ import datetime
 import calendar
 import uuid
 import re
+import logging
 from datetime import date, datetime, timedelta
 from collections import defaultdict
 from io import BytesIO
@@ -77,6 +83,8 @@ from urllib.error import URLError
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape as xml_escape
 from zipfile import ZipFile, ZIP_DEFLATED
+
+logger = logging.getLogger(__name__)
 
 from asgiref.sync import sync_to_async
 from django.shortcuts import render, redirect
@@ -247,6 +255,28 @@ def can_manage_documents(user):
 def _record_for_user_or_404(request, pk):
     records = Record.objects.filter(companys_id=request.user.companys_id).select_related("lawyer", "representative_user")
     return get_object_or_404(restrict_by_lead_visibility(records, request.user), pk=pk)
+
+
+@login_required
+@require_POST
+def start_record_call(request, pk):
+    record = _record_for_user_or_404(request, pk)
+    if not record.phone:
+        return JsonResponse({"status": "error", "message": "У клиента не указан телефон"}, status=400)
+
+    try:
+        result = start_employee_call(record.phone, external_id=f"record-{record.pk}")
+    except ValueError as exc:
+        return JsonResponse({"status": "error", "message": str(exc)}, status=400)
+    except Exception as exc:
+        logger.exception("Failed to start Novofon call for record %s", record.pk)
+        return JsonResponse({"status": "error", "message": str(exc)}, status=502)
+
+    return JsonResponse({
+        "status": "started",
+        "call_session_id": result["call_session_id"],
+        "message": "Novofon звонит на ваш SIP-телефон",
+    })
 
 def _booking_for_user_or_404(request, pk):
     bookings = restrict_by_lead_visibility(Booking.objects.all(), request.user, "client_id")

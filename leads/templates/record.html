@@ -821,6 +821,38 @@
           <p class="card-text">{{ record.description }}</p>
           <p class="card-text"><strong>ID: </strong> {{ record.id }}</p>
           <p class="card-text"><strong>Телефон: </strong> {{ record_phone }}</p>
+          {% if record.phone and not hide_lead_phone %}
+          <button type="button" class="btn btn-primary" id="novofon-call-button"
+                  data-call-url="{% url 'start_record_call' record.id %}">
+            Позвонить через Novofon
+          </button>
+          <span id="novofon-call-status" role="status" aria-live="polite"></span>
+          <script>
+            (() => {
+              const button = document.getElementById("novofon-call-button");
+              const status = document.getElementById("novofon-call-status");
+              if (!button) return;
+              button.addEventListener("click", async () => {
+                button.disabled = true;
+                status.textContent = " Запускаем звонок…";
+                const csrf = document.querySelector("[name=csrfmiddlewaretoken]")?.value;
+                try {
+                  const response = await fetch(button.dataset.callUrl, {
+                    method: "POST",
+                    headers: {"X-CSRFToken": csrf, "Accept": "application/json"},
+                    credentials: "same-origin"
+                  });
+                  const payload = await response.json();
+                  if (!response.ok) throw new Error(payload.message || "Не удалось запустить звонок");
+                  status.textContent = " " + payload.message + ". Поднимите трубку.";
+                } catch (error) {
+                  status.textContent = " Ошибка: " + error.message;
+                  button.disabled = false;
+                }
+              });
+            })();
+          </script>
+          {% endif %}
           <p class="card-text"><strong>Дата поступления: </strong> {{ record.created_at }}</p>
           <form method="post">
                             {% csrf_token %}

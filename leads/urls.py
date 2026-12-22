@@ -4,6 +4,7 @@ urlpatterns = [
     path("tilda_lead/", views.get_tilda_lead),
     path("logout/", views.logout_user, name='logout'),
     path("record/<int:pk>/", views.record, name='record'),
+    path("record/<int:pk>/call/", views.start_record_call, name='start_record_call'),
     path("delete_record/<int:pk>/", views.delete_record, name='delete_record'),
     path("delete_doc/<int:pk>/", views.delete_doc, name='delete_doc'),
     path("update_record/<int:pk>/", views.update_record, name='update_record'),

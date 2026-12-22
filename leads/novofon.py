@@ -22,11 +22,16 @@ from leads.models import Record
 
 NOVOFON_API_BASE_URL = "https://api.novofon.com"
 NOVOFON_PBX_STATS_METHOD = "/v1/statistics/pbx/"
+NOVOFON_CALL_API_URL = "https://callapi-jsonrpc.novofon.ru/v4.0"
+NOVOFON_DATA_API_URL = "https://dataapi-jsonrpc.novofon.ru/2.0"
+NOVOFON_CALL_EMPLOYEE_ID = ""
+NOVOFON_CALL_EMPLOYEE_PHONE_NUMBER = "0164019"
 NOVOFON_STATE_FILE = Path(settings.BASE_DIR) / ".novofon_monitor_state.json"
 NOVOFON_DEFAULT_COMPANY_ID = int(os.getenv("NOVOFON_DEFAULT_COMPANY_ID", "1"))
 NOVOFON_DEFAULT_FELIAL_ID = int(os.getenv("NOVOFON_DEFAULT_FELIAL_ID", "5"))
 NOVOFON_API_KEY = "appid_346882"
 NOVOFON_API_SECRET = "g0lllk28bmp6299l3el92oczvi723jbfgftubt74"
+NOVOFON_CALL_API_TOKEN = NOVOFON_API_SECRET
 NOVOFON_POLL_SECONDS = int(os.getenv("NOVOFON_POLL_SECONDS", "15"))
 NOVOFON_INITIAL_LOOKBACK_SECONDS = int(os.getenv("NOVOFON_INITIAL_LOOKBACK_SECONDS", "120"))
 NOVOFON_RECENT_IDS_LIMIT = 500
@@ -55,6 +60,75 @@ def normalize_phone_value(phone):
             digits = digits[:half]
 
     return f"+{digits}"
+
+
+def get_employee_id_by_phone(phone_number):
+    response = requests.post(
+        NOVOFON_DATA_API_URL,
+        json={
+            "jsonrpc": "2.0",
+            "id": "crm-get-employees",
+            "method": "get.employees",
+            "params": {
+                "access_token": NOVOFON_CALL_API_TOKEN,
+                "limit": 100,
+            },
+        },
+        timeout=20,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if payload.get("error"):
+        raise RuntimeError(payload["error"].get("message") or "Novofon employee lookup was rejected")
+
+    expected = "".join(ch for ch in str(phone_number or "") if ch.isalnum()).casefold()
+    for employee in payload.get("result", {}).get("data", []):
+        for employee_phone in employee.get("phone_numbers", []):
+            actual = employee_phone.get("phone_number", "") if isinstance(employee_phone, dict) else employee_phone
+            normalized = "".join(ch for ch in str(actual or "") if ch.isalnum()).casefold()
+            if normalized == expected:
+                return employee.get("id")
+    raise RuntimeError(f"Сотрудник с SIP-линией {phone_number} не найден в Novofon")
+
+
+def start_employee_call(contact_phone, external_id=""):
+    """Start a direct Call API call to the configured Novofon employee."""
+    normalized_phone = normalize_phone_value(contact_phone)
+    if not normalized_phone:
+        raise ValueError("Client phone number is empty or invalid")
+
+    employee_id = NOVOFON_CALL_EMPLOYEE_ID or get_employee_id_by_phone(NOVOFON_CALL_EMPLOYEE_PHONE_NUMBER)
+    if not employee_id:
+        raise RuntimeError("Novofon employee id was not found")
+
+    params = {
+        "access_token": NOVOFON_CALL_API_TOKEN,
+        "first_call": "employee",
+        "direction": "out",
+        "contact": normalized_phone.lstrip("+"),
+        "employee": {"id": employee_id},
+    }
+    if external_id:
+        params["external_id"] = str(external_id)
+
+    response = requests.post(
+        NOVOFON_CALL_API_URL,
+        json={
+            "jsonrpc": "2.0",
+            "method": "start.employee_call",
+            "id": external_id or "crm-call",
+            "params": params,
+        },
+        timeout=20,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if payload.get("error"):
+        raise RuntimeError(payload["error"].get("message") or "Novofon call was rejected")
+    result = payload.get("result", {}).get("data", {})
+    if not result.get("call_session_id"):
+        raise RuntimeError("Novofon did not return call_session_id")
+    return result
 
 
 def company_has_phone(company_id, normalized_phone):
