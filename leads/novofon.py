@@ -50,14 +50,23 @@ def normalize_phone_value(phone):
     if not phone:
         return ""
 
-    digits = "".join(ch for ch in str(phone) if ch.isdigit())
+    raw_phone = str(phone).strip()
+    digits = "".join(ch for ch in raw_phone if ch.isdigit())
     if not digits:
         return ""
 
-    if len(digits) % 2 == 0:
-        half = len(digits) // 2
-        if digits[:half] == digits[half:]:
-            digits = digits[:half]
+    # Normalize common Russian formats: 8XXXXXXXXXX, 7XXXXXXXXXX,
+    # +7XXXXXXXXXX and the local ten-digit form.
+    if digits.startswith("00"):
+        digits = digits[2:]
+    if len(digits) == 10:
+        digits = "7" + digits
+    elif len(digits) == 11 and digits.startswith("8"):
+        digits = "7" + digits[1:]
+
+    # Novofon accepts E.164 digits for the contact field.
+    if not 8 <= len(digits) <= 15:
+        return ""
 
     return f"+{digits}"
 
