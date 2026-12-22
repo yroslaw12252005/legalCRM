@@ -83,6 +83,7 @@ def start_employee_call(contact_phone, external_id=""):
         "direction": "out",
         "contact": normalized_phone.lstrip("+"),
         "employee": {"id": NOVOFON_CALL_EMPLOYEE_ID},
+        "use_employee_line_number": True,
     }
     if external_id:
         params["external_id"] = str(external_id)
