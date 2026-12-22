@@ -23,7 +23,7 @@ from leads.models import Record
 NOVOFON_API_BASE_URL = "https://api.novofon.com"
 NOVOFON_PBX_STATS_METHOD = "/v1/statistics/pbx/"
 NOVOFON_CALL_API_URL = "https://callapi-jsonrpc.novofon.ru/v4.0"
-NOVOFON_DATA_API_URL = "https://dataapi-jsonrpc.novofon.ru/2.0"
+NOVOFON_DATA_API_URL = "https://dataapi-jsonrpc.novofon.ru/v2.0"
 NOVOFON_CALL_EMPLOYEE_ID = ""
 NOVOFON_CALL_EMPLOYEE_PHONE_NUMBER = "0164019"
 NOVOFON_STATE_FILE = Path(settings.BASE_DIR) / ".novofon_monitor_state.json"
