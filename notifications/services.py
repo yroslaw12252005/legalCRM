@@ -65,14 +65,16 @@ def run_scheduled_notifications():
     cutoff = now - timedelta(minutes=15)
     records = Record.objects.filter(in_work=False, created_at__lte=cutoff).exclude(status__in=["Брак", "Отказ", "Договор", "Акт"])
     for record in records.iterator():
-        notify_company_roles(
-            record,
-            ["Администратор", "Менеджер", "Директор КЦ"],
-            "Заявка не обработана",
-            f"Заявка «{record.name or 'Без имени'}» не обработана более 15 минут.",
-            kind="unprocessed",
-            dedupe_key=f"unprocessed-15-{record.pk}",
-        )
+        dedupe_key = f"unprocessed-15-{record.pk}"
+        if not Notification.objects.filter(record_id=record.pk, kind="unprocessed", dedupe_key=dedupe_key).exists():
+            notify_company_roles(
+                record,
+                ["Администратор", "Менеджер", "Директор КЦ"],
+                "Заявка не обработана",
+                f"Заявка «{record.name or 'Без имени'}» не обработана более 15 минут.",
+                kind="unprocessed",
+                dedupe_key=dedupe_key,
+            )
 
     for booking in Booking.objects.select_related("client", "employees").filter(date__isnull=False, time__isnull=False).iterator():
         try:
