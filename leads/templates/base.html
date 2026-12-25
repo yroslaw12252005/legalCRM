@@ -26,6 +26,7 @@
           {% include "includes/demo_banner.html" %}
           {% include "navbar.html" %}
           {% include "header.html" %}
+          {% include "notifications/widget.html" %}
           {% include "includes/subscription_warning.html" %}
         {% endif %}
         <main class="{% if user.is_authenticated %}crm-main-content{% else %}crm-public-content{% endif %}">

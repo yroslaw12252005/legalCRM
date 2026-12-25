@@ -1,0 +1,58 @@
+<div class="notification-widget">
+  <a class="notification-bell" href="{% url 'notification_registry' %}" title="Уведомления">🔔 <span id="notification-count">{{ notification_unread_count }}</span></a>
+  <div id="notification-popups" class="notification-popups"></div>
+</div>
+<style>
+.notification-widget { position:fixed; right:22px; bottom:22px; z-index:2000; }
+.notification-bell { display:inline-flex; gap:5px; align-items:center; padding:9px 13px; color:#1f2937; text-decoration:none; background:#fff; border:1px solid #dbe3ee; border-radius:999px; box-shadow:0 6px 20px #0001; }
+.notification-bell span { min-width:20px; padding:1px 5px; color:#fff; text-align:center; background:#dc2626; border-radius:999px; font-size:12px; }
+.notification-popups { position:absolute; right:0; bottom:48px; display:grid; gap:8px; width:min(360px, calc(100vw - 30px)); }
+.notification-popup { display:block; padding:13px 15px; color:#172033; text-decoration:none; background:#fff; border:1px solid #93c5fd; border-left:4px solid #2563eb; border-radius:12px; box-shadow:0 12px 30px #1720332b; }
+.notification-popup strong { display:block; margin-bottom:3px; }
+</style>
+<script>
+(() => {
+  const count = document.getElementById('notification-count');
+  const popups = document.getElementById('notification-popups');
+  let initialized = false;
+  function sound() {
+    try {
+      const context = new AudioContext();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.frequency.value = 880;
+      gain.gain.value = .08;
+      oscillator.connect(gain); gain.connect(context.destination);
+      oscillator.start(); oscillator.stop(context.currentTime + .16);
+    } catch (e) {}
+  }
+  async function poll() {
+    try {
+      const response = await fetch('{% url "notification_unread" %}', {credentials:'same-origin'});
+      const data = await response.json();
+      count.textContent = data.count;
+      if (!initialized) { initialized = true; return; }
+      data.notifications.forEach(item => {
+        if (document.querySelector('[data-popup-id="' + item.id + '"]')) return;
+        const link = document.createElement('a');
+        link.className = 'notification-popup';
+        link.dataset.popupId = item.id;
+        link.href = item.url || '{% url "notification_registry" %}';
+        const title = document.createElement('strong');
+        title.textContent = item.title;
+        const message = document.createElement('span');
+        message.textContent = item.message;
+        link.append(title, message);
+        link.addEventListener('click', () => {
+          const csrf = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+          fetch('/notifications/' + item.id + '/read/', {method:'POST', headers:{'X-CSRFToken': csrf}});
+        });
+        popups.appendChild(link);
+        sound();
+        setTimeout(() => link.remove(), 12000);
+      });
+    } catch (e) {}
+  }
+  poll(); setInterval(poll, 15000);
+})();
+</script>

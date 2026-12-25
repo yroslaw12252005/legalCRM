@@ -851,6 +851,20 @@ def add_record(request):
     if form.is_valid():
         add_record = form.save(commit=False)
         add_record.companys = request.user.companys
+        if request.user.status == "Администратор":
+            operator = form.cleaned_data.get("assign_operator")
+            lawyer = form.cleaned_data.get("assign_lawyer")
+            representative = form.cleaned_data.get("assign_representative")
+            if operator:
+                add_record.employees_KC = operator.username
+            if lawyer:
+                add_record.lawyer = lawyer
+                add_record.employees_UPP = lawyer.username
+            if representative:
+                add_record.representative_user = representative
+                add_record.employees_REP = representative.username
+            if form.cleaned_data.get("send_to_work"):
+                add_record.in_work = True
         if _status_matches(request.user.status, "Директор ЮПП", "Менеджер"):
             add_record.in_work = True
             add_record.felial = request.user.felial

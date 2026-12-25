@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "education",
     "current_applications",
     "wallet",
+    "notifications",
     "marketplace",
     "tilda_integration",
 ]
@@ -91,6 +92,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'wallet.context_processors.company_wallet',
                 'company.context_processors.subscription_status',
+                'notifications.context_processors.notifications',
             ],
         },
     },
@@ -191,6 +193,7 @@ SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
 
 DEMO_MAX_ACTIVE_SESSIONS = int(os.getenv("DEMO_MAX_ACTIVE_SESSIONS", "50"))
 DEMO_STARTS_PER_HOUR = int(os.getenv("DEMO_STARTS_PER_HOUR", "3"))
+NOTIFICATIONS_AUTO_MONITOR = True
 
 # CSRF settings - только для HTTPS
 CSRF_COOKIE_SECURE = os.getenv('CSRF_COOKIE_SECURE', 'False').lower() == 'true'

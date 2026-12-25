@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Реестр уведомлений</h2>
+    <button class="btn btn-outline-secondary" id="mark-all-notifications-read">Отметить все прочитанными</button>
+  </div>
+  {% for item in notifications %}
+    <a class="notification-registry-item {% if not item.is_read %}is-unread{% endif %}" href="{{ item.url|default:'#' }}" data-notification-id="{{ item.id }}">
+      <div><strong>{{ item.title }}</strong><div>{{ item.message }}</div></div>
+      <small>{{ item.created_at|date:"d.m.Y H:i" }}</small>
+    </a>
+  {% empty %}
+    <div class="alert alert-light">Уведомлений пока нет.</div>
+  {% endfor %}
+</div>
+<style>
+.notification-registry-item { display:flex; justify-content:space-between; gap:20px; padding:14px 16px; margin-bottom:8px; color:#1f2937; text-decoration:none; border:1px solid #e5e7eb; border-radius:12px; background:#fff; }
+.notification-registry-item.is-unread { border-color:#93c5fd; background:#eff6ff; }
+.notification-registry-item small { color:#6b7280; white-space:nowrap; }
+</style>
+<script>
+document.getElementById('mark-all-notifications-read')?.addEventListener('click', async () => {
+  const csrf = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+  await fetch('{% url "notification_mark_all_read" %}', {method:'POST', headers:{'X-CSRFToken': csrf}});
+  window.location.reload();
+});
+document.querySelectorAll('[data-notification-id]').forEach(item => {
+  item.addEventListener('click', () => {
+    const csrf = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
+    fetch('/notifications/' + item.dataset.notificationId + '/read/', {method:'POST', headers:{'X-CSRFToken': csrf}});
+  });
+});
+</script>
+{% endblock content %}

@@ -103,7 +103,10 @@ def start_employee_call(contact_phone, external_id=""):
     if payload.get("error"):
         error = payload["error"]
         details = error.get("data") or {}
-        suffix = details.get("mnemonic") or error.get("code")
+        suffix_parts = [details.get("mnemonic"), error.get("code")]
+        if details.get("field"):
+            suffix_parts.append(f"field={details['field']}")
+        suffix = ", ".join(str(part) for part in suffix_parts if part)
         message = error.get("message") or "Novofon call was rejected"
         raise RuntimeError(f"Call API start.employee_call: {message}" + (f" ({suffix})" if suffix else ""))
     result = payload.get("result", {}).get("data", {})

@@ -65,6 +65,33 @@ class AddRecordForm(forms.ModelForm):
         self.fields["status"].choices = get_status_choices_for_user(self.user)
         if self.user and self.user.companys_id:
             self.fields["felial"].queryset = Felial.objects.filter(companys=self.user.companys_id)
+        if self.user and self.user.status == "Администратор":
+            self.fields["assign_operator"] = forms.ModelChoiceField(
+                queryset=_tenant_user_queryset(self.user, "Оператор"),
+                required=False,
+                empty_label="Не прикреплять",
+                label="Прикрепить оператора",
+                widget=forms.Select(attrs={"class": "form-select"}),
+            )
+            self.fields["assign_lawyer"] = forms.ModelChoiceField(
+                queryset=_tenant_user_queryset(self.user, "Юрист первичник"),
+                required=False,
+                empty_label="Не прикреплять",
+                label="Прикрепить юриста",
+                widget=forms.Select(attrs={"class": "form-select"}),
+            )
+            self.fields["assign_representative"] = forms.ModelChoiceField(
+                queryset=_tenant_user_queryset(self.user, "Представитель"),
+                required=False,
+                empty_label="Не прикреплять",
+                label="Прикрепить представителя",
+                widget=forms.Select(attrs={"class": "form-select"}),
+            )
+            self.fields["send_to_work"] = forms.BooleanField(
+                required=False,
+                label="Передать в работу",
+                widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            )
 
     class Meta:
         model = Record

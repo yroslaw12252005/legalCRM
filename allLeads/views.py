@@ -27,7 +27,7 @@ from leads.record_scope import (
 from leads.forms import BulkSmsForm
 from leads.models import Record
 from leads.sms import send_bulk_sms
-from leads.status_utils import get_allowed_status_values_for_user, get_status_choices_for_user
+from leads.status_utils import ALL_LEAD_STATUS_CHOICES, get_allowed_status_values_for_user, get_status_choices_for_user
 from smart_calendar.models import Booking
 from marketplace.forms import LeadStreamSettingsForm
 from marketplace.models import LeadPurchase, LeadStreamSettings
@@ -480,9 +480,8 @@ def all_leads(request):
 
     )
     available_statuses = {value for value in statuses}
-    filtered_status_choices = [
-        choice for choice in get_status_choices_for_user(request.user) if choice[0] in available_statuses
-    ]
+    # Фильтр должен показывать полный список статусов всем сотрудникам.
+    filtered_status_choices = ALL_LEAD_STATUS_CHOICES
 
 
 
