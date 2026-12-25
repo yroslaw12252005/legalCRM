@@ -18,12 +18,12 @@ _monitor_thread = None
 _monitor_lock = threading.Lock()
 
 
-def create_notification(recipient, title, message, *, kind="general", record=None, booking=None, dedupe_key=""):
+def create_notification(recipient, title, message, *, kind="general", record=None, booking=None, dedupe_key="", url=""):
     if not recipient or not getattr(recipient, "is_active", True):
         return None
     if dedupe_key and Notification.objects.filter(recipient=recipient, dedupe_key=dedupe_key).exists():
         return None
-    url = reverse("record", args=[record.pk]) if record else ""
+    url = url or (reverse("record", args=[record.pk]) if record else "")
     return Notification.objects.create(
         recipient=recipient,
         company=getattr(recipient, "companys", None),

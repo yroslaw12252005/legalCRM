@@ -113,6 +113,10 @@ $(document).ready(function() {
                 </li>
             {% endif %}
 
+            <li class="{% if request.resolver_match.url_name == 'messages_inbox' or request.resolver_match.url_name == 'messages_conversation' %}active{% endif %}">
+                <span><a href="{% url 'messages_inbox' %}"><i class="fas fa-comments" aria-hidden="true"></i><span>Сообщения{% if messages_unread_count %} <b class="messages-menu-badge">{{ messages_unread_count }}</b>{% endif %}</span></a></span>
+            </li>
+
             {% if user.status == "Менеджер" or user.status == "Администратор" %}
                 <li class="{% if request.resolver_match.url_name == 'salary_list' %}active{% endif %}" data-tour="salary">
                     <span><a href="{% url 'salary_list' %}"><i class="fas fa-wallet" aria-hidden="true"></i><span>Зарплата</span></a></span>

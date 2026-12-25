@@ -59,6 +59,8 @@ INSTALLED_APPS = [
     "current_applications",
     "wallet",
     "notifications",
+    "channels",
+    "messaging",
     "marketplace",
     "tilda_integration",
 ]
@@ -93,12 +95,19 @@ TEMPLATES = [
                 'wallet.context_processors.company_wallet',
                 'company.context_processors.subscription_status',
                 'notifications.context_processors.notifications',
+                'messaging.context_processors.unread_count',
             ],
         },
     },
 ]
 
 WSGI_APPLICATION = 'legalCRM.wsgi.application'
+ASGI_APPLICATION = 'legalCRM.asgi.application'
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels.layers.InMemoryChannelLayer",
+    },
+}
 
 
 # Database

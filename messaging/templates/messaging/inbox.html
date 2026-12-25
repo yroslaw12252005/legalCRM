@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="messenger-shell">
+  <aside class="messenger-list">
+    <div class="messenger-list-head"><h2>Сообщения</h2><span id="chat-total-unread"></span></div>
+    <input id="chat-search" class="messenger-search" type="search" placeholder="Поиск коллеги">
+    <div id="chat-colleagues">
+      {% for row in colleague_rows %}
+      <a class="chat-person {% if active_conversation and row.conversation.id == active_conversation.id %}active{% endif %}" data-name="{{ row.user.username|lower }}" href="{% if row.conversation %}{% url 'messages_conversation' row.conversation.id %}{% else %}{% url 'messages_open' row.user.id %}{% endif %}">
+        <span class="chat-avatar">{{ row.user.username|slice:":1"|upper }}</span>
+        <span class="chat-person-main"><strong>{{ row.user.username }}</strong><small>{{ row.user.status }}</small>{% if row.conversation.last_message_preview %}<em>{{ row.conversation.last_message_preview }}</em>{% endif %}</span>
+        {% if row.unread %}<b class="chat-unread">{{ row.unread }}</b>{% endif %}
+      </a>
+      {% empty %}<div class="chat-empty">Коллег пока нет.</div>{% endfor %}
+    </div>
+  </aside>
+  <section class="messenger-dialog">
+    {% if active_conversation %}
+      <header class="messenger-dialog-head"><span class="chat-avatar">{{ other_user.username|slice:":1"|upper }}</span><div><strong>{{ other_user.username }}</strong><small>{{ other_user.status }}</small></div></header>
+      <div id="chat-messages" class="chat-messages">
+        {% for item in chat_messages %}
+        <div class="chat-message {% if item.sender_id == user.id %}own{% endif %}" data-message-id="{{ item.id }}">
+          <div class="chat-bubble">
+            {% if item.body %}<div>{{ item.body|linebreaksbr }}</div>{% endif %}
+            {% if item.attachment %}<a href="{{ item.attachment.url }}" target="_blank">{% if item.is_voice %}🎤 Голосовое сообщение{% else %}📎 {{ item.attachment_name }}{% endif %}</a>{% endif %}
+            <time>{{ item.created_at|date:"d.m.Y H:i" }}</time>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <form id="chat-form" class="chat-composer">
+        {% csrf_token %}
+        <label class="chat-attach" title="Прикрепить файл">📎<input id="chat-file" type="file" hidden></label>
+        <button id="chat-voice" type="button" class="chat-tool" title="Записать голосовое">🎙</button>
+        <textarea id="chat-input" rows="1" placeholder="Написать сообщение…"></textarea>
+        <button class="chat-send" type="submit">➤</button>
+      </form>
+      <div id="chat-upload-status" class="chat-upload-status"></div>
+      <script>
+      (() => {
+        const conversationId = '{{ active_conversation.id }}';
+        const currentUserId = '{{ user.id }}';
+        const messages = document.getElementById('chat-messages');
+        const input = document.getElementById('chat-input');
+        const form = document.getElementById('chat-form');
+        const fileInput = document.getElementById('chat-file');
+        const status = document.getElementById('chat-upload-status');
+        const protocol = location.protocol === 'https:' ? 'wss' : 'ws';
+        const socket = new WebSocket(protocol + '://' + location.host + '/ws/messages/' + conversationId + '/');
+        function scrollDown() { messages.scrollTop = messages.scrollHeight; }
+        function addMessage(item) {
+          if (document.querySelector('[data-message-id="' + item.id + '"]')) return;
+          const row = document.createElement('div'); row.className = 'chat-message' + (String(item.sender_id) === currentUserId ? ' own' : ''); row.dataset.messageId = item.id;
+          const bubble = document.createElement('div'); bubble.className = 'chat-bubble';
+          const body = document.createElement('div'); body.textContent = item.body || ''; bubble.appendChild(body);
+          if (item.attachment_url) {
+            const attachment = document.createElement('a');
+            attachment.href = item.attachment_url; attachment.target = '_blank';
+            attachment.textContent = item.is_voice ? '🎤 Голосовое сообщение' : '📎 ' + (item.attachment_name || 'Файл');
+            bubble.appendChild(attachment);
+          }
+          const time = document.createElement('time'); time.textContent = item.created_at || ''; bubble.appendChild(time);
+          row.appendChild(bubble); messages.appendChild(row); scrollDown();
+        }
+        socket.onmessage = event => {
+          addMessage(JSON.parse(event.data));
+          const active = document.querySelector('.chat-person.active');
+          if (active && active.parentElement) active.parentElement.prepend(active);
+        };
+        form.addEventListener('submit', event => { event.preventDefault(); const body = input.value.trim(); if (!body || socket.readyState !== 1) return; socket.send(JSON.stringify({action:'send', body:body})); input.value = ''; });
+        input.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); } });
+        fileInput.addEventListener('change', async () => {
+          if (!fileInput.files[0]) return;
+          const data = new FormData(); data.append('file', fileInput.files[0]);
+          status.textContent = 'Загрузка файла…';
+          const response = await fetch('{% url "messages_upload" active_conversation.id %}', {method:'POST', body:data, headers:{'X-CSRFToken':document.querySelector('[name=csrfmiddlewaretoken]').value}});
+          status.textContent = response.ok ? 'Файл отправлен' : 'Не удалось отправить файл';
+          fileInput.value = ''; setTimeout(() => status.textContent = '', 2500);
+        });
+        let recorder; let chunks = [];
+        document.getElementById('chat-voice').addEventListener('click', async event => {
+          if (recorder && recorder.state === 'recording') { recorder.stop(); event.currentTarget.textContent = '🎙'; return; }
+          const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+          chunks = []; recorder = new MediaRecorder(stream); recorder.start(); event.currentTarget.textContent = '⏹';
+          recorder.ondataavailable = item => chunks.push(item.data);
+          recorder.onstop = async () => {
+            stream.getTracks().forEach(track => track.stop());
+            const data = new FormData(); data.append('file', new Blob(chunks, {type: recorder.mimeType || 'audio/webm'}), 'voice-message.webm');
+            await fetch('{% url "messages_upload" active_conversation.id %}', {method:'POST', body:data, headers:{'X-CSRFToken':document.querySelector('[name=csrfmiddlewaretoken]').value}});
+          };
+        });
+        scrollDown();
+      })();
+      </script>
+    {% else %}
+      <div class="messenger-placeholder"><div>💬</div><h2>Выберите коллегу</h2><p>Начните личный разговор с сотрудником вашей компании.</p></div>
+    {% endif %}
+  </section>
+</div>
+<style>
+.messenger-shell { display:grid; grid-template-columns:320px minmax(0,1fr); height:calc(100vh - 40px); max-width:1200px; margin:20px auto; overflow:hidden; background:#fff; border:1px solid #e5e7eb; border-radius:18px; box-shadow:0 10px 30px #17203312; }
+.messenger-list { border-right:1px solid #e5e7eb; overflow:auto; background:#f8fafc; }
+.messenger-list-head { display:flex; align-items:center; justify-content:space-between; padding:20px 16px 10px; }.messenger-list-head h2 { margin:0; font-size:22px; }
+.messenger-search { width:calc(100% - 24px); margin:6px 12px 12px; padding:10px 12px; border:1px solid #dbe3ee; border-radius:10px; }
+.chat-person { display:flex; align-items:center; gap:10px; padding:11px 14px; color:#172033; text-decoration:none; }.chat-person:hover,.chat-person.active { background:#e9f2ff; }.chat-avatar { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; color:#fff; background:#3b82f6; border-radius:50%; font-weight:700; }
+.chat-person-main { min-width:0; flex:1; display:grid; gap:2px; }.chat-person-main strong,.chat-person-main small,.chat-person-main em { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.chat-person-main small { color:#64748b; font-size:12px; }.chat-person-main em { color:#94a3b8; font-size:12px; font-style:normal; }.chat-unread { min-width:21px; padding:3px 6px; color:#fff; text-align:center; background:#2563eb; border-radius:999px; font-size:11px; }
+.messenger-dialog { display:flex; min-width:0; flex-direction:column; background:#f4f7fb; }.messenger-dialog-head { display:flex; align-items:center; gap:10px; padding:14px 18px; background:#fff; border-bottom:1px solid #e5e7eb; }.messenger-dialog-head div { display:grid; gap:2px; }.messenger-dialog-head small { color:#64748b; }
+.chat-messages { flex:1; overflow:auto; padding:20px; }.chat-message { display:flex; margin:6px 0; }.chat-message.own { justify-content:flex-end; }.chat-bubble { max-width:min(72%,600px); padding:9px 12px; color:#172033; background:#fff; border-radius:14px 14px 14px 4px; box-shadow:0 2px 6px #1720330d; }.chat-message.own .chat-bubble { color:#fff; background:#2563eb; border-radius:14px 14px 4px 14px; }.chat-bubble time { display:block; margin-top:4px; opacity:.65; font-size:10px; text-align:right; }.chat-bubble a { display:block; margin-top:5px; color:inherit; text-decoration:underline; }
+.chat-composer { display:flex; align-items:flex-end; gap:8px; padding:12px; background:#fff; border-top:1px solid #e5e7eb; }.chat-composer textarea { flex:1; min-height:42px; max-height:130px; padding:11px 12px; resize:vertical; border:1px solid #dbe3ee; border-radius:12px; }.chat-tool,.chat-attach,.chat-send { display:grid; place-items:center; width:42px; height:42px; border:0; border-radius:50%; cursor:pointer; }.chat-tool,.chat-attach { background:#eef2f7; }.chat-send { color:#fff; background:#2563eb; }.chat-upload-status { min-height:18px; padding:0 14px 5px; color:#64748b; font-size:12px; background:#fff; }
+.messenger-placeholder { margin:auto; color:#64748b; text-align:center; }.messenger-placeholder div { font-size:48px; }.messenger-placeholder h2 { color:#172033; }
+@media (max-width: 720px) { .messenger-shell { grid-template-columns:1fr; height:calc(100vh - 15px); margin:8px 0; border:0; border-radius:0; }.messenger-dialog { display:none; }.messenger-shell:has(.chat-message) .messenger-list { display:none; }.messenger-shell:has(.chat-message) .messenger-dialog { display:flex; }.chat-bubble { max-width:85%; } }
+</style>
+<script>
+document.getElementById('chat-search')?.addEventListener('input', event => {
+  const query = event.target.value.toLowerCase();
+  document.querySelectorAll('.chat-person').forEach(item => item.style.display = item.dataset.name.includes(query) ? '' : 'none');
+});
+</script>
+{% endblock content %}
