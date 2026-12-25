@@ -294,14 +294,14 @@ table,
   main.crm-main-content {
     margin-left: 0;
     width: 100%;
-    margin-top: 64px;
+    margin-top: 0;
     padding: 0 12px var(--space-4);
   }
 
   header.crm-header-offset {
     margin-left: 0 !important;
     width: 100%;
-    margin-top: 56px;
+    margin-top: 0;
     padding: 0 12px !important;
   }
 
@@ -327,13 +327,13 @@ table,
   }
 
   main.crm-main-content {
-    margin-top: 60px;
+    margin-top: 0;
     padding-left: 10px;
     padding-right: 10px;
   }
 
   header.crm-header-offset {
-    margin-top: 52px;
+    margin-top: 0;
     padding-left: 10px !important;
     padding-right: 10px !important;
   }
