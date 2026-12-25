@@ -108,3 +108,40 @@ def upload_attachment(request, conversation_id):
         },
     )
     return JsonResponse({"id": message.pk, "url": message.attachment.url, "name": message.attachment_name, "is_voice": message.is_voice})
+
+
+@login_required
+@require_POST
+def send_message(request, conversation_id):
+    conversation = get_object_or_404(Conversation.objects.select_related("user_a", "user_b"), pk=conversation_id)
+    if not user_can_access_conversation(request.user, conversation):
+        return JsonResponse({"error": "forbidden"}, status=403)
+    body = (request.POST.get("body") or "").strip()
+    if not body or len(body) > 10000:
+        return JsonResponse({"error": "Введите сообщение до 10000 символов"}, status=400)
+
+    message = Message.objects.create(conversation=conversation, sender=request.user, body=body)
+    conversation.last_message_preview = body[:255]
+    conversation.save(update_fields=["last_message_preview", "updated_at"])
+    recipient = conversation.other_user(request.user)
+    create_notification(
+        recipient,
+        "Новое сообщение",
+        f"{request.user.username}: {body[:160]}",
+        kind="chat_message",
+        url=reverse("messages_conversation", args=[conversation.pk]),
+    )
+
+    from asgiref.sync import async_to_sync
+    from channels.layers import get_channel_layer
+    async_to_sync(get_channel_layer().group_send)(
+        f"direct_chat_{conversation.pk}",
+        {"type": "chat.message", "message": {
+            "id": message.pk,
+            "body": message.body,
+            "sender_id": request.user.id,
+            "sender_name": request.user.username,
+            "created_at": message.created_at.strftime("%d.%m.%Y %H:%M"),
+        }},
+    )
+    return JsonResponse({"id": message.pk, "ok": True})
