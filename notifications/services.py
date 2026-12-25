@@ -55,7 +55,7 @@ def notify_record_users(record, title, message, *, kind="record", dedupe_key="")
 
 
 def notify_company_roles(record, roles, title, message, *, kind="record", dedupe_key=""):
-    users = User.objects.filter(company_id=record.companys_id, is_active=True, status__in=roles)
+    users = User.objects.filter(companys_id=record.companys_id, is_active=True, status__in=roles)
     for user in users:
         create_notification(user, title, message, kind=kind, record=record, dedupe_key=dedupe_key)
 
